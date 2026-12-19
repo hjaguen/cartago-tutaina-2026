@@ -72,6 +72,7 @@
     speechQueueId: 0,
     currentUtterance: null,
     autoSpokenIds: new Set(),
+    followUpAdviceById: {},
     toastTimerId: null,
     seenReplyKeys: new Set(),
     unreadReplyCount: 0,
@@ -805,17 +806,16 @@
     const followUpBox = $("followUpBox");
     const followUpErr = $("followUpError");
     followUpErr.classList.add("hidden");
-    if (report.followUpQuestion) {
-      $("followUpQuestionText").textContent = report.followUpQuestion;
-      $("followUpAnswerInput").value = "";
-      followUpBox.classList.remove("hidden");
-    } else {
-      followUpBox.classList.add("hidden");
-    }
+    $("followUpQuestionText").textContent =
+      report.followUpQuestion ||
+      "¿Deseas agregar algún detalle adicional o riesgo cercano (ej. fauna, cables o heridos)?";
+    $("followUpAnswerInput").value = "";
+    followUpBox.classList.remove("hidden");
 
     const adviceBox = $("followUpAdviceBox");
-    if (report._followUpAdvice) {
-      $("followUpAdviceText").textContent = report._followUpAdvice;
+    const savedAdvice = report._followUpAdvice || state.followUpAdviceById[report.id] || "";
+    if (savedAdvice) {
+      $("followUpAdviceText").textContent = savedAdvice;
       adviceBox.classList.remove("hidden");
     } else {
       adviceBox.classList.add("hidden");
@@ -1413,6 +1413,7 @@
           (updated.safetyProtocol && updated.safetyProtocol !== prevProtocol ? updated.safetyProtocol : "");
         const advice = serverAdvice || buildLocalFollowUpAdvice(updated, answer);
         updated._followUpAdvice = advice;
+        state.followUpAdviceById[updated.id] = advice;
 
         const idx = state.reports.findIndex((r) => r.id === updated.id);
         if (idx !== -1) {
