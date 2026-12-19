@@ -159,6 +159,35 @@
     }
   }
 
+  function formatTimeShort(iso) {
+    if (!iso) return "";
+    try {
+      return new Intl.DateTimeFormat("es-CO", {
+        hour: "2-digit",
+        minute: "2-digit"
+      }).format(new Date(iso));
+    } catch {
+      return "";
+    }
+  }
+
+  function renderTimelineHtml(timeline) {
+    if (!Array.isArray(timeline) || timeline.length === 0) return "";
+    return timeline
+      .map(
+        (ev) => `
+          <li class="timeline-item tl-${escapeHtml(ev.type || "created")}">
+            <div class="timeline-meta">
+              <span class="timeline-time">${escapeHtml(formatTimeShort(ev.timestamp))}</span>
+              <span class="timeline-actor">${escapeHtml(ev.actor || "Sistema")}</span>
+            </div>
+            <div class="timeline-msg">${escapeHtml(ev.message || "")}</div>
+          </li>
+        `
+      )
+      .join("");
+  }
+
   function buildMailtoHref(report) {
     const email = report.authority?.email || "";
     const cat = CATEGORY_META[report.category]?.label || report.category;
@@ -502,6 +531,14 @@
     const catMeta = CATEGORY_META[report.category] || { label: report.category, icon: "🌿" };
     const sevMeta = SEVERITY_META[report.severity] || { label: report.severity };
 
+    const caseBadge = $("resultCaseCodeBadge");
+    if (report.caseCode) {
+      caseBadge.textContent = report.caseCode;
+      caseBadge.classList.remove("hidden");
+    } else {
+      caseBadge.classList.add("hidden");
+    }
+
     const catBadge = $("resultCategoryBadge");
     catBadge.className = `badge badge-cat-${report.category}`;
     catBadge.innerHTML = `${catMeta.svg ? `<span class="badge-ico" aria-hidden="true">${catMeta.svg}</span>` : ""}<span>${escapeHtml(catMeta.label)}</span>`;
@@ -560,6 +597,16 @@
     $("resultFormalDraft").textContent = report.formalDraft || "";
 
     $("radicarMailtoBtn").href = buildMailtoHref(report);
+    const tlBox = $("resultTimelineBox");
+    const tlList = $("resultTimelineList");
+    const tlHtml = renderTimelineHtml(report.timeline);
+    if (tlHtml) {
+      tlList.innerHTML = tlHtml;
+      tlBox.classList.remove("hidden");
+    } else {
+      tlList.innerHTML = "";
+      tlBox.classList.add("hidden");
+    }
     const pqrBtn = $("radicarPqrBtn");
     if (report.authority?.pqrUrl) {
       pqrBtn.href = report.authority.pqrUrl;
@@ -1284,6 +1331,7 @@
           <article class="report-item-card">
             <div class="report-item-top">
               <div class="report-item-badges">
+                ${r.caseCode ? `<span class="badge badge-case">${escapeHtml(r.caseCode)}</span>` : ""}
                 <span class="badge badge-cat-${escapeHtml(r.category)}">${cat.svg ? `<span class="badge-ico" aria-hidden="true">${cat.svg}</span>` : ""}${escapeHtml(cat.label)}</span>
                 <span class="badge badge-sev-${escapeHtml(r.severity)}">${escapeHtml(sev.label)}</span>
                 ${
@@ -1314,6 +1362,15 @@
               <span><strong>📍 Coord:</strong> ${Number(r.lat).toFixed(4)}, ${Number(r.lng).toFixed(4)}</span>
             </div>
 
+            ${
+              Array.isArray(r.timeline) && r.timeline.length > 0
+                ? `<div class="report-timeline-wrap">
+                    <span class="report-timeline-title">📜 Trazabilidad</span>
+                    <ol class="timeline-list">${renderTimelineHtml(r.timeline)}</ol>
+                  </div>`
+                : ""
+            }
+
             <div class="report-item-footer">
               <div class="status-updater">
                 <label for="status-${escapeHtml(r.id)}">Estado:</label>
@@ -1328,8 +1385,9 @@
               </div>
 
               <div class="report-item-actions">
+                <button type="button" class="btn-official-email-sm" data-file-email-id="${escapeHtml(r.id)}">📧 Radicar oficial</button>
                 <button type="button" class="btn-ghost-sm" data-focus-id="${escapeHtml(r.id)}">📍 Mapa</button>
-                <a href="${mailto}" class="btn-outline-sm">✉️ Radicar</a>
+                <a href="${mailto}" class="btn-outline-sm">✉️ Correo</a>
                 ${
                   r.authority?.pqrUrl
                     ? `<a href="${escapeHtml(r.authority.pqrUrl)}" target="_blank" rel="noopener noreferrer" class="btn-ghost-sm">🌐 PQR</a>`
@@ -1346,6 +1404,10 @@
       sel.addEventListener("change", () => updateReportStatus(sel.dataset.reportId, sel.value, sel));
     });
 
+    container.querySelectorAll("[data-file-email-id]").forEach((btn) => {
+      btn.addEventListener("click", () => fileOfficialEmail(btn.dataset.fileEmailId, btn));
+    });
+
     container.querySelectorAll("[data-focus-id]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const rep = state.reports.find((item) => item.id === btn.dataset.focusId);
@@ -1359,6 +1421,92 @@
         }
       });
     });
+  }
+
+  async function fileOfficialEmail(reportId, triggerBtn) {
+    if (!reportId) return;
+    const prevHtml = triggerBtn ? triggerBtn.innerHTML : "";
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = "Enviando…";
+    }
+    try {
+      const res = await fetch(`api/reports/${encodeURIComponent(reportId)}/file-email`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({})
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudo radicar por correo oficial.");
+
+      if (data.report) {
+        const idx = state.reports.findIndex((r) => r.id === data.report.id);
+        if (idx !== -1) state.reports[idx] = data.report;
+        if (state.currentReport?.id === data.report.id) {
+          renderResultCard(data.report, false);
+        }
+      }
+
+      renderMapMarkers();
+      renderAuthoritiesList();
+
+      const code = data.report?.caseCode || reportId;
+      if (data.mode === "smtp") {
+        showToast(`Radicado oficial [${code}] enviado vía SMTP a ${data.recipient}.`);
+      } else {
+        showToast(`Radicado oficial [${code}] registrado (modo simulado) para ${data.recipient}.`);
+      }
+    } catch (err) {
+      showToast(err.message || "Error al radicar por correo oficial.");
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.innerHTML = prevHtml;
+      }
+    }
+  }
+
+  async function pollAuthorityReplies() {
+    const btn = $("pollEmailBtn");
+    const label = $("pollEmailLabel");
+    btn.disabled = true;
+    label.textContent = "Revisando…";
+    try {
+      const res = await fetch("api/email/poll", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Error al revisar respuestas.");
+
+      if (Array.isArray(data.reports)) {
+        state.reports = data.reports;
+        state.totalReports = state.reports.length;
+        state.corridorHealthIndex = data.corridorHealthIndex ?? state.corridorHealthIndex;
+        state.activeClusters = state.reports.filter((r) => r.clusterDetected && r.status !== "Atendido").length;
+
+        renderHealthBar();
+        renderMapMarkers();
+        populateAuthorityFilter();
+        renderAuthoritiesStats();
+        renderAuthoritiesList();
+
+        if (state.currentReport) {
+          const updatedCurrent = state.reports.find((r) => r.id === state.currentReport.id);
+          if (updatedCurrent) renderResultCard(updatedCurrent, false);
+        }
+      }
+
+      if (data.processed > 0) {
+        showToast(`Se procesaron ${data.processed} respuesta(s) de autoridades.`);
+      } else if (data.checked) {
+        showToast("Buzón revisado: sin respuestas nuevas por ahora.");
+      } else {
+        showToast(data.reason ? `Correo en modo demo (${data.reason}).` : "No se pudo revisar el buzón.");
+      }
+    } catch (err) {
+      showToast(err.message || "Error al consultar respuestas por correo.");
+    } finally {
+      btn.disabled = false;
+      label.textContent = "Revisar respuestas";
+    }
   }
 
   async function updateReportStatus(reportId, newStatus, selectEl) {
@@ -1486,6 +1634,12 @@
       renderAuthoritiesList();
     });
     $("resetDemoBtn").addEventListener("click", handleDemoReset);
+    $("pollEmailBtn").addEventListener("click", pollAuthorityReplies);
+    $("fileOfficialEmailBtn").addEventListener("click", () => {
+      if (state.currentReport?.id) {
+        fileOfficialEmail(state.currentReport.id, $("fileOfficialEmailBtn"));
+      }
+    });
     $("toggleDirectoryBtn").addEventListener("click", () => {
       const panel = $("authoritiesDirectoryPanel");
       const btn = $("toggleDirectoryBtn");

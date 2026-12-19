@@ -112,6 +112,7 @@
             <div class="wow-title-group">
               <span class="wow-eyebrow">✨ Análisis IA completado</span>
               <div class="wow-badges">
+                <span class="badge badge-case hidden" id="resultCaseCodeBadge">YAG-000</span>
                 <span class="badge" id="resultCategoryBadge">Categoría</span>
                 <span class="badge" id="resultSeverityBadge">Severidad</span>
               </div>
@@ -193,9 +194,17 @@
             <p class="draft-text" id="resultFormalDraft">-</p>
           </div>
 
+          <div class="timeline-box hidden" id="resultTimelineBox">
+            <h3>📜 Trazabilidad del caso</h3>
+            <ol class="timeline-list" id="resultTimelineList"></ol>
+          </div>
+
           <div class="wow-actions">
+            <button type="button" class="btn-official-email" id="fileOfficialEmailBtn">
+              <span aria-hidden="true">📧</span> Radicar por correo oficial
+            </button>
             <a href="#" class="btn-primary btn-radicar" id="radicarMailtoBtn">
-              <span aria-hidden="true">✉️</span> Enviar / Radicar reporte
+              <span aria-hidden="true">✉️</span> Abrir correo (mailto)
             </a>
             <a href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary" id="radicarPqrBtn">
               <span aria-hidden="true">🌐</span> Portal PQR entidad
@@ -413,6 +422,9 @@
             </span>
             <span>Exportar CSV</span>
           </a>
+          <button type="button" class="btn-export btn-export-poll" id="pollEmailBtn" title="Consultar respuestas nuevas de autoridades por correo">
+            <span aria-hidden="true">📬</span> <span id="pollEmailLabel">Revisar respuestas</span>
+          </button>
           <button type="button" class="btn-export btn-export-authorities" id="toggleDirectoryBtn" aria-expanded="false" aria-controls="authoritiesDirectoryPanel">
             <span class="btn-ico-svg" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v5c0 4.8-3 8.8-7 10-4-1.2-7-5.2-7-10V6l7-3z" fill="#F2A65A" fill-opacity="0.28" stroke="#F2A65A" stroke-width="1.9"/><path d="M9.5 12l1.8 1.8L15 10" stroke="#F5F4F1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
