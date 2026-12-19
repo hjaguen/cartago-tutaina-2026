@@ -58,6 +58,8 @@
     audioChunks: [],
     audioSeconds: 0,
     audioTimerId: null,
+    speechRecognition: null,
+    noteBeforeVoice: "",
     isPickingOnMap: false,
     pickerMarker: null,
     corridorsGeoJSON: null,
@@ -373,6 +375,77 @@
     return `00:${String(s).padStart(2, "0")} / 00:${String(MAX_AUDIO_SECONDS).padStart(2, "0")}`;
   }
 
+  function detectCategoryFromText(text) {
+    const txt = String(text || "").toLowerCase();
+    if (!txt.trim()) return null;
+    if (/incend|fuego|quema|humo|desbord|creciente|inund|avalanch|desliz|derrumbe/.test(txt)) return "emergencia";
+    if (/yaguarund|fauna|animal|zarig|iguana|ave|serpiente|perro|gato/.test(txt)) return "fauna";
+    if (/vertim|agua|quebrada|rio|río|espuma|aceite|olor/.test(txt)) return "vertimiento";
+    if (/árbol|arbol|tala|rama|poda|caída|caida/.test(txt)) return "arbolado";
+    if (/residu|basura|escombr|plástic|plastic|bolsa/.test(txt)) return "residuos";
+    return null;
+  }
+
+  function highlightPresetByCategory(category) {
+    const chips = document.querySelectorAll(".chip[data-preset]");
+    chips.forEach((chip) => {
+      const label = chip.querySelector(".chip-lbl")?.textContent?.toLowerCase() || "";
+      chip.classList.toggle("selected", Boolean(category) && label === category);
+    });
+  }
+
+  function stopVoiceTranscription() {
+    if (state.speechRecognition) {
+      try {
+        state.speechRecognition.stop();
+      } catch {
+        // ignorar si ya detuvo
+      }
+      state.speechRecognition = null;
+    }
+  }
+
+  function startVoiceTranscription() {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) return;
+
+    stopVoiceTranscription();
+    state.noteBeforeVoice = $("noteInput").value.trim();
+
+    try {
+      const rec = new SpeechRec();
+      rec.lang = "es-CO";
+      rec.continuous = true;
+      rec.interimResults = true;
+
+      rec.onresult = (event) => {
+        let transcript = "";
+        for (let i = 0; i < event.results.length; i += 1) {
+          transcript += event.results[i][0]?.transcript || "";
+        }
+        const clean = transcript.trim();
+        if (!clean) return;
+        const combined = state.noteBeforeVoice ? `${state.noteBeforeVoice} ${clean}` : clean;
+        $("noteInput").value = combined.slice(0, 500);
+        const detected = detectCategoryFromText(combined);
+        if (detected) highlightPresetByCategory(detected);
+      };
+
+      rec.onerror = () => {
+        // Si no hay reconocimiento de voz disponible, MediaRecorder sigue grabando normal
+      };
+
+      rec.onend = () => {
+        state.speechRecognition = null;
+      };
+
+      rec.start();
+      state.speechRecognition = rec;
+    } catch {
+      state.speechRecognition = null;
+    }
+  }
+
   function stopMediaTracks() {
     if (state.mediaStream) {
       state.mediaStream.getTracks().forEach((t) => t.stop());
@@ -420,6 +493,7 @@
       recorder.onstop = () => {
         clearInterval(state.audioTimerId);
         state.audioTimerId = null;
+        stopVoiceTranscription();
         btn.classList.remove("recording");
         $("audioBtnTitle").textContent = "Grabar audio";
         $("audioStatusText").textContent = "Audio listo para enviar";
@@ -435,9 +509,10 @@
       };
 
       recorder.start();
+      startVoiceTranscription();
       btn.classList.add("recording");
       $("audioBtnTitle").textContent = "Detener grabación";
-      $("audioStatusText").textContent = "Grabando reporte de voz…";
+      $("audioStatusText").textContent = "Grabando y transcribiendo voz…";
       $("audioTimer").textContent = formatSeconds(0);
 
       state.audioTimerId = setInterval(() => {
@@ -457,6 +532,7 @@
   function clearAudio() {
     clearInterval(state.audioTimerId);
     state.audioTimerId = null;
+    stopVoiceTranscription();
     if (state.audioUrl) {
       URL.revokeObjectURL(state.audioUrl);
       state.audioUrl = null;
@@ -879,6 +955,7 @@
 
         // Limpiar formulario para el siguiente reporte
         $("noteInput").value = "";
+        highlightPresetByCategory(null);
         clearPhoto();
         clearAudio();
         showToast("Reporte analizado y registrado en el mapa.");
@@ -1572,7 +1649,7 @@
     });
     window.addEventListener("resize", () => switchTab(state.activeTab));
 
-    // Quick preset chips
+    // Quick preset chips & live category highlight on note input
     document.querySelectorAll(".chip[data-preset]").forEach((chip) => {
       chip.addEventListener("click", () => {
         document.querySelectorAll(".chip[data-preset]").forEach((c) => c.classList.remove("selected"));
@@ -1580,6 +1657,10 @@
         $("noteInput").value = chip.dataset.preset;
         $("noteInput").focus();
       });
+    });
+
+    $("noteInput").addEventListener("input", () => {
+      highlightPresetByCategory(detectCategoryFromText($("noteInput").value));
     });
 
     // Audio & photo
