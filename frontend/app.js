@@ -4,6 +4,7 @@
   const CARTAGO_CENTER = { lat: 4.7469, lng: -75.9119 };
   const MAX_AUDIO_SECONDS = 30;
   const RING_CIRCUMFERENCE = 2 * Math.PI * 18; // r = 18
+  const OFFLINE_QUEUE_KEY = "yaguarundi_offline_queue_v1";
 
   const CATEGORY_META = {
     fauna: { label: "Fauna", icon: "🐆", color: "#d97706" },
@@ -36,6 +37,7 @@
     currentReport: null,
     resetConfirmPending: false,
     resetConfirmTimerId: null,
+    isSyncingOffline: false,
     selectedLat: CARTAGO_CENTER.lat,
     selectedLng: CARTAGO_CENTER.lng,
     locationSource: "Cartago centro (respaldo)",
@@ -67,6 +69,12 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  function getSafePhotoUrl(report) {
+    const raw = String(report?.photoUrl || "").trim();
+    if (!raw || !raw.startsWith("uploads/") || raw.includes("..")) return "";
+    return raw;
   }
 
   function showToast(message) {
@@ -441,6 +449,17 @@
     $("resultTitle").textContent = report.title || "Reporte ambiental";
     $("resultSummary").textContent = report.summary || "";
 
+    const photoWrap = $("resultPhotoWrap");
+    const photoImg = $("resultPhotoImg");
+    const safePhotoUrl = getSafePhotoUrl(report);
+    if (safePhotoUrl) {
+      photoImg.src = safePhotoUrl;
+      photoWrap.classList.remove("hidden");
+    } else {
+      photoImg.removeAttribute("src");
+      photoWrap.classList.add("hidden");
+    }
+
     $("resultCorridorName").textContent = report.nearestCorridor?.name || "Corredor Cartago";
     $("resultCorridorDist").textContent = String(report.nearestCorridor?.distanceMeters ?? "-");
 
@@ -477,6 +496,192 @@
     }
   }
 
+  // ============ OFFLINE QUEUE (CARTAGO RURAL) ============
+  function loadOfflineQueue() {
+    try {
+      const raw = localStorage.getItem(OFFLINE_QUEUE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveOfflineQueue(queue) {
+    try {
+      localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function renderOfflineQueueBanner() {
+    const queue = loadOfflineQueue();
+    const banner = $("offlineQueueBanner");
+    const badge = $("offlineQueueBadge");
+    const hint = $("offlineQueueHint");
+    const syncBtn = $("syncOfflineBtn");
+
+    if (queue.length === 0) {
+      banner.classList.add("hidden");
+      return;
+    }
+
+    badge.textContent = `Pendientes offline (${queue.length})`;
+    hint.textContent = navigator.onLine
+      ? "Conexión disponible. Listo para sincronizar con el servidor."
+      : "Sin señal. Se enviarán automáticamente al volver la conexión.";
+    syncBtn.disabled = state.isSyncingOffline || !navigator.onLine;
+    syncBtn.textContent = state.isSyncingOffline ? "Sincronizando…" : "Sincronizar ahora";
+    banner.classList.remove("hidden");
+  }
+
+  function compressImageToDataUrl(file, maxDim = 960, quality = 0.72) {
+    return new Promise((resolve) => {
+      if (!file || !file.type?.startsWith("image/")) {
+        resolve(null);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            resolve(null);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          try {
+            const dataUrl = canvas.toDataURL("image/jpeg", quality);
+            resolve(dataUrl.length <= 900000 ? dataUrl : null);
+          } catch {
+            resolve(null);
+          }
+        };
+        img.onerror = () => resolve(null);
+        img.src = reader.result;
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    const [header, base64] = String(dataUrl).split(",");
+    const mimeMatch = header.match(/data:([^;]+);base64/);
+    const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new Blob([bytes], { type: mime });
+  }
+
+  async function enqueueOfflineReport({ note, lat, lng, photoFile }) {
+    const queue = loadOfflineQueue();
+    const photoDataUrl = photoFile ? await compressImageToDataUrl(photoFile) : null;
+    const item = {
+      id: `offline-${Date.now()}`,
+      note,
+      lat,
+      lng,
+      photoDataUrl,
+      photoName: photoFile ? photoFile.name : null,
+      createdAt: new Date().toISOString()
+    };
+    queue.push(item);
+    if (!saveOfflineQueue(queue) && item.photoDataUrl) {
+      item.photoDataUrl = null;
+      saveOfflineQueue(queue);
+    }
+    renderOfflineQueueBanner();
+  }
+
+  function applyAnalyzedReport(data) {
+    state.reports = [data, ...state.reports.filter((r) => r.id !== data.id)];
+    state.totalReports = state.reports.length;
+    state.corridorHealthIndex = data.corridorHealthIndex ?? state.corridorHealthIndex;
+    state.activeClusters = state.reports.filter((r) => r.clusterDetected && r.status !== "Atendido").length;
+
+    renderHealthBar();
+    renderMapMarkers();
+    populateAuthorityFilter();
+    renderAuthoritiesStats();
+    renderAuthoritiesList();
+    renderResultCard(data, true);
+
+    if (state.map) {
+      state.map.setView([data.lat, data.lng], 15);
+    }
+  }
+
+  async function syncOfflineQueue(isAuto = false) {
+    if (state.isSyncingOffline) return;
+    const queue = loadOfflineQueue();
+    if (queue.length === 0) {
+      renderOfflineQueueBanner();
+      return;
+    }
+    if (!navigator.onLine) {
+      renderOfflineQueueBanner();
+      if (!isAuto) showToast("Sigue sin conexión. Se sincronizará cuando vuelva la señal.");
+      return;
+    }
+
+    state.isSyncingOffline = true;
+    renderOfflineQueueBanner();
+
+    const remaining = [];
+    let syncedCount = 0;
+
+    for (let i = 0; i < queue.length; i += 1) {
+      const item = queue[i];
+      const fd = new FormData();
+      fd.append("lat", String(item.lat));
+      fd.append("lng", String(item.lng));
+      fd.append("note", item.note || "");
+      if (item.photoDataUrl) {
+        try {
+          const blob = dataUrlToBlob(item.photoDataUrl);
+          fd.append("photo", blob, item.photoName || "offline-foto.jpg");
+        } catch {
+          // Omitir foto corrupta y conservar texto/coordenadas
+        }
+      }
+
+      try {
+        const res = await fetch("api/analyze", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Error del servidor");
+        applyAnalyzedReport(data);
+        syncedCount += 1;
+      } catch (err) {
+        if (!navigator.onLine || err instanceof TypeError) {
+          remaining.push(...queue.slice(i));
+          break;
+        }
+        remaining.push(item);
+      }
+    }
+
+    saveOfflineQueue(remaining);
+    state.isSyncingOffline = false;
+    renderOfflineQueueBanner();
+
+    if (syncedCount > 0) {
+      showToast(`Se sincronizaron ${syncedCount} reporte(s) pendiente(s).`);
+    } else if (!isAuto && remaining.length > 0) {
+      showToast("No se pudieron sincronizar los reportes pendientes.");
+    }
+  }
+
   // ============ SUBMIT REPORT ============
   function setupFormSubmit() {
     const form = $("reportForm");
@@ -497,6 +702,31 @@
         await new Promise((r) => setTimeout(r, 250));
       }
 
+      const submitBtn = $("submitReportBtn");
+      submitBtn.disabled = true;
+      $("submitSpinner").classList.remove("hidden");
+      $("submitBtnText").textContent = "Analizando evidencia con IA…";
+
+      if (!navigator.onLine) {
+        try {
+          await enqueueOfflineReport({
+            note: note || (state.audioBlob ? "Reporte con audio grabado sin conexión" : "Evidencia fotográfica sin conexión"),
+            lat: state.selectedLat,
+            lng: state.selectedLng,
+            photoFile: state.photoFile
+          });
+          $("noteInput").value = "";
+          clearPhoto();
+          clearAudio();
+          showToast("Sin conexión: reporte guardado en cola local para sincronizar.");
+        } finally {
+          submitBtn.disabled = false;
+          $("submitSpinner").classList.add("hidden");
+          $("submitBtnText").textContent = "Analizar y enviar reporte";
+        }
+        return;
+      }
+
       const formData = new FormData();
       if (state.photoFile) {
         formData.append("photo", state.photoFile, state.photoFile.name);
@@ -509,11 +739,6 @@
       formData.append("lng", String(state.selectedLng));
       formData.append("note", note);
 
-      const submitBtn = $("submitReportBtn");
-      submitBtn.disabled = true;
-      $("submitSpinner").classList.remove("hidden");
-      $("submitBtnText").textContent = "Analizando evidencia con IA…";
-
       try {
         const res = await fetch("api/analyze", {
           method: "POST",
@@ -524,21 +749,7 @@
           throw new Error(data.error || "Error al procesar el reporte.");
         }
 
-        state.reports = [data, ...state.reports.filter((r) => r.id !== data.id)];
-        state.totalReports = state.reports.length;
-        state.corridorHealthIndex = data.corridorHealthIndex ?? state.corridorHealthIndex;
-        state.activeClusters = state.reports.filter((r) => r.clusterDetected && r.status !== "Atendido").length;
-
-        renderHealthBar();
-        renderMapMarkers();
-        populateAuthorityFilter();
-        renderAuthoritiesStats();
-        renderAuthoritiesList();
-        renderResultCard(data, true);
-
-        if (state.map) {
-          state.map.setView([data.lat, data.lng], 15);
-        }
+        applyAnalyzedReport(data);
 
         // Limpiar formulario para el siguiente reporte
         $("noteInput").value = "";
@@ -546,8 +757,21 @@
         clearAudio();
         showToast("Reporte analizado y registrado en el mapa.");
       } catch (err) {
-        errBox.textContent = err.message || "No se pudo enviar el reporte. Verifica la conexión con el servidor.";
-        errBox.classList.remove("hidden");
+        if (!navigator.onLine || err instanceof TypeError) {
+          await enqueueOfflineReport({
+            note: note || (state.audioBlob ? "Reporte con audio grabado sin conexión" : "Evidencia fotográfica sin conexión"),
+            lat: state.selectedLat,
+            lng: state.selectedLng,
+            photoFile: state.photoFile
+          });
+          $("noteInput").value = "";
+          clearPhoto();
+          clearAudio();
+          showToast("Conexión perdida: reporte guardado en cola offline.");
+        } else {
+          errBox.textContent = err.message || "No se pudo enviar el reporte. Verifica la conexión con el servidor.";
+          errBox.classList.remove("hidden");
+        }
       } finally {
         submitBtn.disabled = false;
         $("submitSpinner").classList.add("hidden");
@@ -621,6 +845,7 @@
       const sev = SEVERITY_META[report.severity] || { label: report.severity };
       const mailto = buildMailtoHref(report);
       const statusClass = report.status === "En verificación" ? "En" : report.status;
+      const safePhotoUrl = getSafePhotoUrl(report);
 
       const popupHtml = `
         <div class="popup-card">
@@ -630,6 +855,7 @@
             <span class="badge badge-status-${escapeHtml(statusClass)}">${escapeHtml(report.status)}</span>
           </div>
           <h4>${escapeHtml(report.title)}</h4>
+          ${safePhotoUrl ? `<img class="popup-photo" src="${escapeHtml(safePhotoUrl)}" loading="lazy" alt="Evidencia fotográfica" />` : ""}
           <p>${escapeHtml(report.summary)}</p>
           <div class="popup-meta">
             🌿 ${escapeHtml(report.nearestCorridor?.name || "Cartago")} (${escapeHtml(report.nearestCorridor?.distanceMeters ?? "-")} m)
@@ -968,6 +1194,7 @@
         const sev = SEVERITY_META[r.severity] || { label: r.severity };
         const mailto = buildMailtoHref(r);
         const statuses = ["Recibido", "En verificación", "Atendido"];
+        const safePhotoUrl = getSafePhotoUrl(r);
 
         return `
           <article class="report-item-card">
@@ -985,6 +1212,7 @@
             </div>
 
             <h3>${escapeHtml(r.title)}</h3>
+            ${safePhotoUrl ? `<img class="report-item-photo" src="${escapeHtml(safePhotoUrl)}" loading="lazy" alt="Evidencia fotográfica" />` : ""}
             <p class="report-item-summary">${escapeHtml(r.summary)}</p>
 
             <div class="report-item-meta">
@@ -1163,6 +1391,12 @@
       renderAuthoritiesList();
     });
     $("resetDemoBtn").addEventListener("click", handleDemoReset);
+    $("syncOfflineBtn").addEventListener("click", () => syncOfflineQueue(false));
+    window.addEventListener("online", () => {
+      renderOfflineQueueBanner();
+      syncOfflineQueue(true);
+    });
+    window.addEventListener("offline", renderOfflineQueueBanner);
 
     // Preload speech voices if supported
     if ("speechSynthesis" in window) {
@@ -1174,7 +1408,12 @@
     initMap();
     switchTab("report");
     requestGeolocation(true);
-    loadReports();
+    renderOfflineQueueBanner();
+    loadReports().then(() => {
+      if (navigator.onLine && loadOfflineQueue().length > 0) {
+        syncOfflineQueue(true);
+      }
+    });
   }
 
   document.addEventListener("DOMContentLoaded", init);
