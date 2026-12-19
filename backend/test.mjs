@@ -168,13 +168,17 @@ test("HTTP integration: analyze, followup, status update, export, and demo reset
     assert.equal(emergency.authority.phone, "119 / 123");
     assert.ok(emergency.safetyProtocol);
 
+    const prevProtocol = created.safetyProtocol;
     const follow = await fetch(`${baseUrl}/api/reports/${created.id}/followup`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ answer: "Sale de tubería lateral con olor químico." })
+      body: JSON.stringify({ answer: "Hay una iguana atrapada cerca de cables caídos." })
     }).then((r) => r.json());
     assert.equal(follow.report.followUpQuestion, null);
-    assert.match(follow.report.formalDraft, /tubería lateral/);
+    assert.match(follow.report.formalDraft, /iguana atrapada/);
+    assert.ok(follow.agentAdvice && follow.agentAdvice.length > 10);
+    assert.ok(follow.report.safetyProtocol && follow.report.safetyProtocol !== prevProtocol);
+    assert.equal(follow.report.timeline.at(-1).type, "followup");
 
     const patched = await fetch(`${baseUrl}/api/reports/${created.id}/status`, {
       method: "PATCH",

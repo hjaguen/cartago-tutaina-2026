@@ -155,6 +155,80 @@ Responde EXCLUSIVAMENTE un JSON válido con esta estructura exacta:
   };
 }
 
+function heuristicFollowUpAdvice(report, answer) {
+  const txt = (answer || "").toLowerCase();
+  const tips = [];
+
+  if (/cable|eléctric|electric|poste|luz/.test(txt)) {
+    tips.push("Aléjate al menos 10 m de cables o postes caídos y reporta riesgo eléctrico al 119 / 123.");
+  }
+  if (/incend|fuego|humo|quema/.test(txt)) {
+    tips.push("Evacúa en sentido contrario al viento, evita el humo y llama de inmediato al 119 (Bomberos).");
+  }
+  if (/iguana|zarig|yaguarund|fauna|animal|ave|serpiente/.test(txt)) {
+    tips.push("No intentes agarrar o mover al animal; mantén distancia segura y espera al equipo de rescate de fauna / CVC.");
+  }
+  if (/herid|atropell|sangr|atrapad/.test(txt)) {
+    tips.push("No manipules al individuo lesionado ni pongas en riesgo tu integridad; señaliza el punto a distancia para los organismos de socorro.");
+  }
+  if (/químic|quimic|aceite|espuma|olor/.test(txt)) {
+    tips.push("No toques el líquido ni inhales vapores; permanece en zona ventilada y alejada del cauce.");
+  }
+
+  const agentAdvice =
+    tips[0] ||
+    "Gracias por la aclaración. Mantén distancia preventiva mientras la entidad competente verifica en campo.";
+  const baseProtocol = (report.safetyProtocol || "").trim();
+  const updatedSafetyProtocol = baseProtocol
+    ? `${baseProtocol} ${agentAdvice}`
+    : agentAdvice;
+
+  return { agentAdvice, updatedSafetyProtocol };
+}
+
+async function generateFollowUpAdvice(report, answer) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === "your_gemini_api_key_here") {
+    return heuristicFollowUpAdvice(report, answer);
+  }
+  try {
+    const ai = new GoogleGenAI({ apiKey });
+    const response = await ai.models.generateContent({
+      model: "gemini-3.5-flash-lite",
+      contents: [
+        {
+          role: "user",
+          text: `Eres el agente ambiental "Ojo del Yaguarundí" en Cartago, Colombia.
+El ciudadano acaba de enviar una aclaración sobre un reporte existente:
+- Título: "${report.title}"
+- Categoría: "${report.category}"
+- Resumen actual: "${report.summary}"
+- Protocolo de seguridad previo: "${report.safetyProtocol}"
+- Aclaración del ciudadano: "${answer}"
+
+Genera un consejo nuevo, cercano y accionable (1 a 2 frases en español) y el protocolo de seguridad actualizado integrando ese nuevo riesgo.
+Responde EXCLUSIVAMENTE un JSON válido:
+{
+  "agentAdvice": "...",
+  "updatedSafetyProtocol": "..."
+}`
+        }
+      ],
+      config: { responseMimeType: "application/json" }
+    });
+    const parsed = JSON.parse(response.text);
+    const fallback = heuristicFollowUpAdvice(report, answer);
+    return {
+      agentAdvice: String(parsed.agentAdvice || fallback.agentAdvice).trim(),
+      updatedSafetyProtocol: String(
+        parsed.updatedSafetyProtocol || fallback.updatedSafetyProtocol
+      ).trim()
+    };
+  } catch {
+    return heuristicFollowUpAdvice(report, answer);
+  }
+}
+
 function heuristicReplyAnalysis(replyText) {
   const txt = (replyText || "").toLowerCase();
   let newStatus = "En verificación";
@@ -402,7 +476,7 @@ export function createApp({
     }
   );
 
-  app.post("/api/reports/:id/followup", (req, res) => {
+  app.post("/api/reports/:id/followup", async (req, res) => {
     const { id } = req.params;
     const answer = String(req.body?.answer || "").trim().slice(0, 600);
     if (!answer) {
@@ -416,12 +490,25 @@ export function createApp({
     const r = reports[idx];
     r.summary = `${r.summary} Detalle adicional: ${answer}`;
     r.formalDraft = `${r.formalDraft} Información complementaria: ${answer}`;
-    if (/herid|atropell|químic|quimic|grave|incend/i.test(answer) && r.severity !== "critica") {
+    if (/herid|atropell|químic|quimic|grave|incend|cable|eléctric|electric|atrapad/i.test(answer) && r.severity !== "critica") {
       r.severity = "alta";
     }
+    const { agentAdvice, updatedSafetyProtocol } = await generateFollowUpAdvice(r, answer);
+    r.safetyProtocol = updatedSafetyProtocol;
     r.followUpQuestion = null;
+    r.timeline = r.timeline || [];
+    r.timeline.push({
+      timestamp: new Date().toISOString(),
+      type: "followup",
+      actor: "Agente Yaguarundí",
+      message: agentAdvice
+    });
     saveReports(reports);
-    res.json({ report: r, corridorHealthIndex: computeCorridorHealthIndex(reports) });
+    res.json({
+      report: r,
+      agentAdvice,
+      corridorHealthIndex: computeCorridorHealthIndex(reports)
+    });
   });
 
   app.patch("/api/reports/:id/status", (req, res) => {
