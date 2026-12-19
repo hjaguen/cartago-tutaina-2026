@@ -112,8 +112,8 @@
           <div class="cluster-alert hidden" id="resultClusterAlert" role="alert">
             <span class="cluster-alert-icon" aria-hidden="true">⚠️</span>
             <div>
-              <strong>¡Alerta de Cluster Detectado (&lt; 400 m)!</strong>
-              <p>Existen otros reportes activos muy cerca de este punto. Se recomienda intervención prioritaria.</p>
+              <strong id="resultClusterTitle">¡Alerta de Cluster Detectado (&lt; 400 m)!</strong>
+              <p id="resultClusterDesc">Existen otros reportes activos muy cerca de este punto. Se recomienda intervención prioritaria.</p>
             </div>
           </div>
 
@@ -140,6 +140,25 @@
               </button>
             </div>
             <p id="resultSafetyProtocol">-</p>
+          </div>
+
+          <div class="followup-box hidden" id="followUpBox">
+            <div class="followup-head">
+              <span class="followup-kicker">💬 Pregunta de seguimiento del agente</span>
+            </div>
+            <p class="followup-question" id="followUpQuestionText">-</p>
+            <form class="followup-form" id="followUpForm">
+              <input
+                type="text"
+                id="followUpAnswerInput"
+                maxlength="600"
+                placeholder="Escribe un detalle breve para enriquecer el radicado…"
+                autocomplete="off"
+                required
+              />
+              <button type="submit" class="btn-followup" id="followUpSubmitBtn">Enviar aclaración</button>
+            </form>
+            <p class="followup-error hidden" id="followUpError" role="alert"></p>
           </div>
 
           <div class="draft-box">
@@ -321,6 +340,20 @@
           <a href="/api/export?format=csv" class="btn-export btn-export-csv" download="cartago-reportes.csv">
             <span aria-hidden="true">📊</span> Exportar CSV
           </a>
+          <button type="button" class="btn-export btn-export-reset" id="resetDemoBtn" title="Restaurar reportes iniciales de demostración">
+            <span aria-hidden="true">🔄</span> <span id="resetDemoLabel">Reiniciar demo</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="stats-strip" id="authoritiesStatsBar" aria-label="Resumen estadístico de reportes">
+        <div class="stats-group">
+          <span class="stats-group-label">Por estado</span>
+          <div class="stats-chips" id="statsByStatus"></div>
+        </div>
+        <div class="stats-group">
+          <span class="stats-group-label">Por categoría</span>
+          <div class="stats-chips" id="statsByCategory"></div>
         </div>
       </div>
 

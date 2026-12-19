@@ -31,8 +31,11 @@
     corridorHealthIndex: 100,
     activeClusters: 0,
     totalReports: 0,
+    stats: null,
     activeTab: "report",
     currentReport: null,
+    resetConfirmPending: false,
+    resetConfirmTimerId: null,
     selectedLat: CARTAGO_CENTER.lat,
     selectedLng: CARTAGO_CENTER.lng,
     locationSource: "Cartago centro (respaldo)",
@@ -424,7 +427,17 @@
     sevBadge.className = `badge badge-sev-${report.severity}`;
     sevBadge.textContent = `Severidad ${sevMeta.label}`;
 
-    $("resultClusterAlert").classList.toggle("hidden", !report.clusterDetected);
+    const clusterAlert = $("resultClusterAlert");
+    clusterAlert.classList.toggle("hidden", !report.clusterDetected);
+    if (report.clusterDetected) {
+      const radius = report.clusterRadiusMeters || 400;
+      const nearby = Number(report.clusterCount || 0);
+      $("resultClusterTitle").textContent = `¡Alerta de Cluster Detectado (< ${radius} m)!`;
+      $("resultClusterDesc").textContent =
+        nearby > 0
+          ? `Se detectaron ${nearby} reporte(s) activo(s) a menos de ${radius} m de este punto. Se recomienda intervención prioritaria.`
+          : "Existen otros reportes activos muy cerca de este punto. Se recomienda intervención prioritaria.";
+    }
     $("resultTitle").textContent = report.title || "Reporte ambiental";
     $("resultSummary").textContent = report.summary || "";
 
@@ -432,6 +445,18 @@
     $("resultCorridorDist").textContent = String(report.nearestCorridor?.distanceMeters ?? "-");
 
     $("resultSafetyProtocol").textContent = report.safetyProtocol || "Mantén distancia segura del punto reportado.";
+
+    const followUpBox = $("followUpBox");
+    const followUpErr = $("followUpError");
+    followUpErr.classList.add("hidden");
+    if (report.followUpQuestion) {
+      $("followUpQuestionText").textContent = report.followUpQuestion;
+      $("followUpAnswerInput").value = "";
+      followUpBox.classList.remove("hidden");
+    } else {
+      followUpBox.classList.add("hidden");
+    }
+
     $("resultAuthorityName").textContent = report.authority?.name || "Autoridad ambiental Cartago";
     $("resultAuthorityPhone").textContent = report.authority?.phone || "";
     $("resultFormalDraft").textContent = report.formalDraft || "";
@@ -507,6 +532,7 @@
         renderHealthBar();
         renderMapMarkers();
         populateAuthorityFilter();
+        renderAuthoritiesStats();
         renderAuthoritiesList();
         renderResultCard(data, true);
 
@@ -730,7 +756,174 @@
     }
   }
 
+  // ============ FOLLOW-UP QUESTION ============
+  function setupFollowUpForm() {
+    const form = $("followUpForm");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const report = state.currentReport;
+      if (!report) return;
+
+      const input = $("followUpAnswerInput");
+      const errBox = $("followUpError");
+      const btn = $("followUpSubmitBtn");
+      const answer = input.value.trim();
+
+      errBox.classList.add("hidden");
+      if (!answer) {
+        errBox.textContent = "Escribe una aclaración breve antes de enviar.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Actualizando…";
+      const prevSeverity = report.severity;
+
+      try {
+        const res = await fetch(`/api/reports/${encodeURIComponent(report.id)}/followup`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ answer })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "No se pudo guardar la aclaración.");
+
+        const updated = data.report;
+        const idx = state.reports.findIndex((r) => r.id === updated.id);
+        if (idx !== -1) {
+          state.reports[idx] = updated;
+        }
+        state.corridorHealthIndex = data.corridorHealthIndex ?? state.corridorHealthIndex;
+
+        renderHealthBar();
+        renderMapMarkers();
+        renderAuthoritiesStats();
+        renderAuthoritiesList();
+        renderResultCard(updated, false);
+
+        const escalated = updated.severity !== prevSeverity;
+        showToast(
+          escalated
+            ? `Aclaración agregada. Severidad escalada a "${updated.severity}".`
+            : "Aclaración agregada al resumen y al borrador formal."
+        );
+      } catch (err) {
+        errBox.textContent = err.message || "Error al enviar la aclaración.";
+        errBox.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Enviar aclaración";
+      }
+    });
+  }
+
   // ============ AUTHORITIES VIEW ============
+  function computeLocalStats() {
+    const byCategory = { residuos: 0, vertimiento: 0, fauna: 0, arbolado: 0 };
+    const byStatus = { Recibido: 0, "En verificación": 0, Atendido: 0 };
+    for (const r of state.reports) {
+      if (byCategory[r.category] !== undefined) byCategory[r.category] += 1;
+      if (byStatus[r.status] !== undefined) byStatus[r.status] += 1;
+    }
+    return { byCategory, byStatus };
+  }
+
+  function renderAuthoritiesStats() {
+    const stats = computeLocalStats();
+    const activeStatus = $("filterStatus").value;
+    const activeCat = $("filterCategory").value;
+
+    const statusContainer = $("statsByStatus");
+    const statusOrder = ["Recibido", "En verificación", "Atendido"];
+    statusContainer.innerHTML = statusOrder
+      .map(
+        (st) => `
+          <button type="button" class="stat-chip ${activeStatus === st ? "active" : ""}" data-stat-status="${escapeHtml(st)}">
+            <span>${escapeHtml(st)}</span>
+            <strong>${stats.byStatus[st] ?? 0}</strong>
+          </button>
+        `
+      )
+      .join("");
+
+    const catContainer = $("statsByCategory");
+    const catOrder = ["residuos", "vertimiento", "fauna", "arbolado"];
+    catContainer.innerHTML = catOrder
+      .map((cat) => {
+        const meta = CATEGORY_META[cat];
+        return `
+          <button type="button" class="stat-chip ${activeCat === cat ? "active" : ""}" data-stat-category="${escapeHtml(cat)}">
+            <span>${meta.icon} ${escapeHtml(meta.label)}</span>
+            <strong>${stats.byCategory[cat] ?? 0}</strong>
+          </button>
+        `;
+      })
+      .join("");
+
+    statusContainer.querySelectorAll("[data-stat-status]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const val = btn.dataset.statStatus;
+        $("filterStatus").value = $("filterStatus").value === val ? "all" : val;
+        renderAuthoritiesStats();
+        renderAuthoritiesList();
+      });
+    });
+
+    catContainer.querySelectorAll("[data-stat-category]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const val = btn.dataset.statCategory;
+        $("filterCategory").value = $("filterCategory").value === val ? "all" : val;
+        renderAuthoritiesStats();
+        renderAuthoritiesList();
+      });
+    });
+  }
+
+  async function handleDemoReset() {
+    const btn = $("resetDemoBtn");
+    const label = $("resetDemoLabel");
+
+    if (!state.resetConfirmPending) {
+      state.resetConfirmPending = true;
+      btn.classList.add("confirming");
+      label.textContent = "¿Confirmar reinicio?";
+      clearTimeout(state.resetConfirmTimerId);
+      state.resetConfirmTimerId = setTimeout(() => {
+        state.resetConfirmPending = false;
+        btn.classList.remove("confirming");
+        label.textContent = "Reiniciar demo";
+      }, 5000);
+      return;
+    }
+
+    clearTimeout(state.resetConfirmTimerId);
+    state.resetConfirmPending = false;
+    btn.classList.remove("confirming");
+    btn.disabled = true;
+    label.textContent = "Reiniciando…";
+
+    try {
+      const res = await fetch("/api/demo/reset", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudo reiniciar la demo.");
+
+      stopSpeaking();
+      state.currentReport = null;
+      $("resultCard").classList.add("hidden");
+      $("filterStatus").value = "all";
+      $("filterAuthority").value = "all";
+      $("filterCategory").value = "all";
+
+      await loadReports();
+      showToast(`Demo reiniciada (${data.totalReports ?? state.reports.length} reportes semilla).`);
+    } catch (err) {
+      showToast(err.message || "Error al reiniciar los datos de demo.");
+    } finally {
+      btn.disabled = false;
+      label.textContent = "Reiniciar demo";
+    }
+  }
   function populateAuthorityFilter() {
     const select = $("filterAuthority");
     const current = select.value;
@@ -782,7 +975,11 @@
               <div class="report-item-badges">
                 <span class="badge badge-cat-${escapeHtml(r.category)}">${cat.icon} ${escapeHtml(cat.label)}</span>
                 <span class="badge badge-sev-${escapeHtml(r.severity)}">${escapeHtml(sev.label)}</span>
-                ${r.clusterDetected ? `<span class="badge badge-sev-critica">⚠️ Cluster &lt;400m</span>` : ""}
+                ${
+                  r.clusterDetected
+                    ? `<span class="badge badge-sev-critica">⚠️ Cluster${r.clusterCount ? ` (${escapeHtml(r.clusterCount)} cerca)` : " <400m"}</span>`
+                    : ""
+                }
               </div>
               <span class="report-date">${escapeHtml(formatDate(r.createdAt))}</span>
             </div>
@@ -863,6 +1060,7 @@
 
       renderHealthBar();
       renderMapMarkers();
+      renderAuthoritiesStats();
       renderAuthoritiesList();
       showToast(`Estado actualizado a "${newStatus}".`);
     } catch (err) {
@@ -884,10 +1082,12 @@
       state.corridorHealthIndex = data.corridorHealthIndex ?? 100;
       state.activeClusters = data.activeClusters ?? 0;
       state.totalReports = data.totalReports ?? state.reports.length;
+      state.stats = data.stats || null;
 
       renderHealthBar();
       renderMapMarkers();
       populateAuthorityFilter();
+      renderAuthoritiesStats();
       renderAuthoritiesList();
     } catch {
       $("healthLabel").textContent = "Sin conexión";
@@ -952,10 +1152,17 @@
       }, 150);
     });
 
-    // Authorities filters
-    $("filterStatus").addEventListener("change", renderAuthoritiesList);
+    // Authorities filters & demo reset
+    $("filterStatus").addEventListener("change", () => {
+      renderAuthoritiesStats();
+      renderAuthoritiesList();
+    });
     $("filterAuthority").addEventListener("change", renderAuthoritiesList);
-    $("filterCategory").addEventListener("change", renderAuthoritiesList);
+    $("filterCategory").addEventListener("change", () => {
+      renderAuthoritiesStats();
+      renderAuthoritiesList();
+    });
+    $("resetDemoBtn").addEventListener("click", handleDemoReset);
 
     // Preload speech voices if supported
     if ("speechSynthesis" in window) {
@@ -963,6 +1170,7 @@
     }
 
     setupFormSubmit();
+    setupFollowUpForm();
     initMap();
     switchTab("report");
     requestGeolocation(true);
