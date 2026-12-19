@@ -120,6 +120,10 @@
           <h2 class="wow-heading" id="resultTitle">Título del reporte</h2>
           <p class="wow-summary" id="resultSummary">Resumen técnico generado por el agente.</p>
 
+          <div class="wow-photo-wrap hidden" id="resultPhotoWrap">
+            <img id="resultPhotoImg" loading="lazy" alt="Evidencia fotográfica del reporte" />
+          </div>
+
           <div class="corridor-callout">
             <div class="corridor-callout-icon" aria-hidden="true">🌿</div>
             <div class="corridor-callout-body">
@@ -187,6 +191,15 @@
             </button>
           </div>
         </article>
+
+        <!-- Cola offline (resiliencia rural) -->
+        <div class="offline-queue-banner hidden" id="offlineQueueBanner" role="status" aria-live="polite">
+          <div class="offline-queue-info">
+            <span class="badge badge-offline" id="offlineQueueBadge">Pendientes offline (0)</span>
+            <span class="offline-queue-hint" id="offlineQueueHint">Se enviarán automáticamente al volver la señal.</span>
+          </div>
+          <button type="button" class="btn-sync-offline" id="syncOfflineBtn">Sincronizar ahora</button>
+        </div>
 
         <!-- Formulario de captura rápida (15 s) -->
         <section class="capture-card">
