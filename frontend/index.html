@@ -88,13 +88,15 @@
         </span>
         <span>Reportar y Mapa</span>
       </button>
-      <button type="button" class="nav-btn" data-tab="authorities">
-        <span class="nav-ico" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="currentColor">
-            <path d="M7.5 4A2.5 2.5 0 0 0 5 6.5V10H4a2 2 0 0 0-2 2v5a3.5 3.5 0 0 0 7 0v-4h6v4a3.5 3.5 0 0 0 7 0v-5a2 2 0 0 0-2-2h-1V6.5A2.5 2.5 0 0 0 16.5 4h-1A1.5 1.5 0 0 0 14 5.5V9h-4V5.5A1.5 1.5 0 0 0 8.5 4h-1Z"/>
+      <button type="button" class="nav-btn" data-tab="seguimiento">
+        <span class="nav-ico nav-ico-seguimiento" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <rect x="4" y="3.5" width="16" height="17" rx="3" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.9"/>
+            <path class="pulse-line" d="M7 13h2.5l1.6-3.5 2.2 6 1.7-2.5H17" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M8 7.5h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
           </svg>
         </span>
-        <span>Autoridades y Exportación</span>
+        <span>Seguimiento y Exportación</span>
       </button>
     </nav>
   </header>
@@ -303,7 +305,7 @@
                 </button>
                 <button type="button" class="chip" data-preset="Avistamiento de yaguarundí cruzando el corredor ecológico.">
                   <span class="chip-ico" aria-hidden="true">
-                    <svg viewBox="0 0 32 32" fill="none"><path d="M7.5 11.5 6 5l6 3.5h8L26 5l-1.5 6.5c1.5 2.2 1.5 5.8-.4 8.5C22.2 23.2 19 25 16 25s-6.2-1.8-8.1-5C6 17.3 6 13.7 7.5 11.5Z" fill="#F2A65A" stroke="#F5F4F1" stroke-width="1.3"/><path d="M9.5 10l2 2M22.5 10l-2 2" stroke="#153629" stroke-width="1.4" stroke-linecap="round"/><circle cx="12" cy="14.5" r="1.4" fill="#153629"/><circle cx="20" cy="14.5" r="1.4" fill="#153629"/><path d="M14.2 18.2h3.6L16 20.4l-1.8-2.2Z" fill="#F5F4F1"/><path d="M6.5 18l4-.5M6 20.5l4.2-.2M25.5 18l-4-.5M26 20.5l-4.2-.2" stroke="#F5F4F1" stroke-width="1.2" stroke-linecap="round"/></svg>
+                    <svg viewBox="0 0 32 32" fill="none"><path d="M8.5 11.5C7.2 8 8.2 5.2 10.6 5.2c1.6 0 2.9 1.3 3.7 2.8a9 9 0 0 1 3.4 0c.8-1.5 2.1-2.8 3.7-2.8 2.4 0 3.4 2.8 2.1 6.3 1.5 1.8 2.2 4 2 6.4-.4 4.8-4.5 8.1-9.5 8.1s-9.1-3.3-9.5-8.1c-.2-2.4.5-4.6 2-6.4Z" fill="#F2A65A" stroke="#F5F4F1" stroke-width="1.3" stroke-linejoin="round"/><path d="M10.2 10.2c-.4-1.5-.1-2.6.7-2.6.7 0 1.4.8 1.9 1.7M21.8 10.2c.4-1.5.1-2.6-.7-2.6-.7 0-1.4.8-1.9 1.7" fill="#F5F4F1"/><circle cx="12.2" cy="15.8" r="2.1" fill="#153629"/><circle cx="19.8" cy="15.8" r="2.1" fill="#153629"/><circle cx="11.5" cy="15" r="0.75" fill="#F5F4F1"/><circle cx="19.1" cy="15" r="0.75" fill="#F5F4F1"/><ellipse cx="10.2" cy="18.6" rx="1.6" ry="0.9" fill="#F5F4F1" fill-opacity="0.7"/><ellipse cx="21.8" cy="18.6" rx="1.6" ry="0.9" fill="#F5F4F1" fill-opacity="0.7"/><path d="M14.6 18.6h2.8L16 20.3l-1.4-1.7Z" fill="#153629"/><path d="M14.4 21.4c.5.7 1.1.9 1.6.4.5.5 1.1.3 1.6-.4" stroke="#153629" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.2 17.5l2.8.3M6 19.8l2.8-.2M25.8 17.5l-2.8.3M26 19.8l-2.8-.2" stroke="#F5F4F1" stroke-width="1.2" stroke-linecap="round"/></svg>
                   </span>
                   <span class="chip-lbl">Fauna</span>
                 </button>
@@ -389,27 +391,120 @@
       </section>
     </div>
 
-    <!-- PANEL 3: Vista Autoridades y Exportación -->
-    <section class="panel panel-authorities hidden-desktop" id="tab-authorities" aria-label="Panel de autoridades y exportación">
+    <!-- PANEL 3: Vista Seguimiento de Reportes y Exportación (Caso B) -->
+    <section class="panel panel-authorities hidden-desktop" id="tab-seguimiento" aria-label="Seguimiento de reportes y exportación">
       <div class="authorities-header">
         <div>
-          <span class="kicker">Gestión interinstitucional</span>
-          <h2>Tablero de Autoridades</h2>
-          <p class="section-desc">Filtra reportes por entidad o estado, actualiza el seguimiento y exporta los datos abiertos de Cartago.</p>
+          <span class="kicker">Gestión ciudadana e interinstitucional</span>
+          <h2>Seguimiento de Reportes</h2>
+          <p class="section-desc">Consulta los reportes realizados, actualiza su estado de atención y exporta los datos abiertos de Cartago.</p>
         </div>
 
         <div class="export-actions">
           <a href="api/export?format=geojson" class="btn-export btn-export-geo" download="cartago-reportes.geojson">
-            <span aria-hidden="true">🗺️</span> Exportar GeoJSON
+            <span class="btn-ico-svg" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" fill="#F2A65A" fill-opacity="0.25" stroke="#F2A65A" stroke-width="1.9" stroke-linejoin="round"/><line x1="9" y1="3" x2="9" y2="18" stroke="#F5F4F1" stroke-width="1.7"/><line x1="15" y1="6" x2="15" y2="21" stroke="#F5F4F1" stroke-width="1.7"/></svg>
+            </span>
+            <span>Exportar GeoJSON</span>
           </a>
           <a href="api/export?format=csv" class="btn-export btn-export-csv" download="cartago-reportes.csv">
-            <span aria-hidden="true">📊</span> Exportar CSV
+            <span class="btn-ico-svg" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="3" width="16" height="18" rx="2.5" fill="#153629" fill-opacity="0.08" stroke="#153629" stroke-width="1.9"/><path d="M8 9h8M8 13h8M8 17h5" stroke="#C46A3A" stroke-width="1.9" stroke-linecap="round"/></svg>
+            </span>
+            <span>Exportar CSV</span>
           </a>
+          <button type="button" class="btn-export btn-export-authorities" id="toggleDirectoryBtn" aria-expanded="false" aria-controls="authoritiesDirectoryPanel">
+            <span class="btn-ico-svg" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v5c0 4.8-3 8.8-7 10-4-1.2-7-5.2-7-10V6l7-3z" fill="#F2A65A" fill-opacity="0.28" stroke="#F2A65A" stroke-width="1.9"/><path d="M9.5 12l1.8 1.8L15 10" stroke="#F5F4F1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <span>Autoridades</span>
+          </button>
           <button type="button" class="btn-export btn-export-reset" id="resetDemoBtn" title="Restaurar reportes iniciales de demostración">
-            <span aria-hidden="true">🔄</span> <span id="resetDemoLabel">Reiniciar demo</span>
+            <span class="btn-ico-svg btn-ico-spin" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M20 11a8 8 0 1 0-2.3 5.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><polyline points="20 5 20 11 14 11" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <span id="resetDemoLabel">Reiniciar demo</span>
           </button>
         </div>
       </div>
+
+      <!-- Panel desplegable de Autoridades (activado desde el botón junto a Reiniciar demo) -->
+      <section class="directory-drawer hidden" id="authoritiesDirectoryPanel" aria-label="Directorio de autoridades de Cartago">
+        <div class="directory-drawer-head">
+          <div>
+            <h3>Directorio de Autoridades de Cartago</h3>
+            <p>Contacta directamente a las entidades responsables según el tipo de evento o emergencia.</p>
+          </div>
+          <button type="button" class="icon-close-btn" id="closeDirectoryBtn" aria-label="Cerrar directorio de autoridades">✕</button>
+        </div>
+        <div class="directory-grid directory-grid-standalone">
+          <article class="directory-card">
+            <div class="directory-card-head">
+              <span class="duotone-badge-ico directory-card-ico" aria-hidden="true">
+                <svg viewBox="0 0 32 32" fill="none"><path d="M7 9h14l-1.4 15.5a2 2 0 0 1-2 1.8H10.4a2 2 0 0 1-2-1.8L7 9Z" fill="#F2A65A"/><path d="M5.5 7.5h17M11 4.5h6" stroke="#F5F4F1" stroke-width="2.2" stroke-linecap="round"/><path d="M12.5 14l2-2 2 2m-4.5 3.5l1.5 2.5h3l1.5-2.5" stroke="#153629" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 15.5c1.8-2 4.5-1.5 5 1 .4 2-1.2 4.2-3 5.5 2.5.8 3.5 3.2 2.8 5-.6 1.5-2.5 2-4.8 2s-4-.5-4.5-2c-.5-1.5.5-3.8 2.5-4.8" fill="#F5F4F1"/></svg>
+              </span>
+              <div>
+                <span class="directory-role">Residuos y Arbolado</span>
+                <h4>Cartaseo / Sec. Medio Ambiente</h4>
+              </div>
+            </div>
+            <p>Atención de escombros (RCD), puntos críticos de basura, podas y caída de ramas en espacio público.</p>
+            <div class="directory-links">
+              <a href="tel:+573148488930" class="btn-ghost-sm">📞 +57 314 848 8930</a>
+              <a href="mailto:administracion@cartaseo.com" class="btn-ghost-sm">✉️ Correo</a>
+              <a href="https://pqr.cartaseo.com" target="_blank" rel="noopener noreferrer" class="btn-outline-sm">🌐 PQR</a>
+            </div>
+          </article>
+          <article class="directory-card">
+            <div class="directory-card-head">
+              <span class="duotone-badge-ico directory-card-ico" aria-hidden="true">
+                <svg viewBox="0 0 32 32" fill="none"><path d="M16 4c-4.5 5.2-8 9.7-8 14a8 8 0 0 0 16 0c0-4.3-3.5-8.8-8-14Z" fill="#F2A65A"/><path d="M12.5 18.5c1.2 1.8 3.8 2.5 5.8 1.5" stroke="#F5F4F1" stroke-width="2" stroke-linecap="round"/><circle cx="13" cy="14" r="1.4" fill="#153629"/></svg>
+              </span>
+              <div>
+                <span class="directory-role">Vertimientos y Fauna</span>
+                <h4>CVC DAR Norte - Cartago</h4>
+              </div>
+            </div>
+            <p>Control de vertimientos en quebradas y Río La Vieja, y protección/rescate de fauna silvestre.</p>
+            <div class="directory-links">
+              <a href="tel:+576022142839" class="btn-ghost-sm">📞 (602) 214 2839</a>
+              <a href="mailto:atencionalciudadano@cvc.gov.co" class="btn-ghost-sm">✉️ Correo</a>
+              <a href="https://www.cvc.gov.co" target="_blank" rel="noopener noreferrer" class="btn-outline-sm">🌐 PQR</a>
+            </div>
+          </article>
+          <article class="directory-card directory-card-urgent">
+            <div class="directory-card-head">
+              <span class="duotone-badge-ico directory-card-ico" aria-hidden="true">
+                <svg viewBox="0 0 32 32" fill="none"><path d="M16 3l3.5 5 5.5-2-2 5.5 5 3.5-5 3.5 2 5.5-5.5-2-3.5 5-3.5-5-5.5 2 2-5.5-5-3.5 5-3.5-2-5.5 5.5 2L16 3Z" fill="#F5F4F1" stroke="#F2A65A" stroke-width="1.4"/><path d="M11 17c0-3.2 2.2-5.5 5-5.5s5 2.3 5 5.5v1.5H11V17Z" fill="#F2A65A"/><rect x="9.5" y="18" width="13" height="2.4" rx="1.2" fill="#153629" stroke="#F2A65A" stroke-width="1.2"/><circle cx="16" cy="14.5" r="1.4" fill="#F5F4F1"/></svg>
+              </span>
+              <div>
+                <span class="directory-role">Emergencias (Incendios / Crecientes)</span>
+                <h4>Bomberos Voluntarios / CMGRD</h4>
+              </div>
+            </div>
+            <p>Respuesta inmediata ante incendios forestales, desbordamientos de ríos, crecientes súbitas y deslizamientos.</p>
+            <div class="directory-links">
+              <a href="tel:119" class="btn-outline-sm">🚒 Llamar 119</a>
+              <a href="https://www.cartago.gov.co" target="_blank" rel="noopener noreferrer" class="btn-ghost-sm">🌐 Alcaldía</a>
+            </div>
+          </article>
+          <article class="directory-card">
+            <div class="directory-card-head">
+              <div class="duotone-badge-ico directory-card-ico" aria-hidden="true">
+                <svg viewBox="0 0 32 32" fill="none"><path d="M16 3.5 25 7v7c0 6-3.8 11.2-9 13-5.2-1.8-9-7-9-13V7l9-3.5Z" fill="#F2A65A" stroke="#F5F4F1" stroke-width="1.4"/><polygon points="16 9.5 17.7 13.1 21.6 13.6 18.8 16.3 19.5 20.2 16 18.3 12.5 20.2 13.2 16.3 10.4 13.6 14.3 13.1" fill="#153629"/></svg>
+              </div>
+              <div>
+                <span class="directory-role">Flagrancia y Delitos Ambientales</span>
+                <h4>Policía Ambiental / Carabineros</h4>
+              </div>
+            </div>
+            <p>Intervención en flagrancia por tala ilegal, tráfico o maltrato de fauna silvestre y quemas activas.</p>
+            <div class="directory-links">
+              <a href="tel:123" class="btn-outline-sm">🚓 Llamar 123</a>
+            </div>
+          </article>
+        </div>
+      </section>
 
       <div class="stats-strip" id="authoritiesStatsBar" aria-label="Resumen estadístico de reportes">
         <div class="stats-group">
@@ -459,7 +554,7 @@
     </section>
   </main>
 
-  <!-- Navegación inferior estática (Dark Canopy Glass #153629 + #F2A65A) -->
+  <!-- Navegación inferior estática (3 botones) -->
   <nav class="mobile-bottom-nav" aria-label="Navegación móvil">
     <button type="button" class="mobile-nav-btn active" data-tab="report">
       <span class="m-ico" aria-hidden="true">
@@ -478,13 +573,15 @@
       </span>
       <span class="m-lbl">Mapa Vivo</span>
     </button>
-    <button type="button" class="mobile-nav-btn" data-tab="authorities">
-      <span class="m-ico" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="currentColor">
-          <path d="M7.5 4A2.5 2.5 0 0 0 5 6.5V10H4a2 2 0 0 0-2 2v5a3.5 3.5 0 0 0 7 0v-4h6v4a3.5 3.5 0 0 0 7 0v-5a2 2 0 0 0-2-2h-1V6.5A2.5 2.5 0 0 0 16.5 4h-1A1.5 1.5 0 0 0 14 5.5V9h-4V5.5A1.5 1.5 0 0 0 8.5 4h-1Z"/>
+    <button type="button" class="mobile-nav-btn" data-tab="seguimiento">
+      <span class="m-ico m-ico-seguimiento" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <rect x="4" y="3.5" width="16" height="17" rx="3" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.9"/>
+          <path class="pulse-line" d="M7 13h2.5l1.6-3.5 2.2 6 1.7-2.5H17" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M8 7.5h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
         </svg>
       </span>
-      <span class="m-lbl">Autoridades</span>
+      <span class="m-lbl">Seguimiento</span>
     </button>
   </nav>
 
