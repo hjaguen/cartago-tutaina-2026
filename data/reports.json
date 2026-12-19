@@ -1,0 +1,50 @@
+[
+  {
+    "id": "rep-seed-001",
+    "category": "fauna",
+    "severity": "media",
+    "title": "Avistamiento de yaguarundí cerca a corredor rural",
+    "summary": "Avistamiento de felino silvestre cruzando lindero de bosque seco tropical en horas de la mañana.",
+    "safetyProtocol": "No te acerques ni intentes capturarlo. Mantén distancia de al menos 15 metros, reduce velocidad si estás en vehículo y reporta la ubicación exacta.",
+    "nearestCorridor": {
+      "name": "Corredor Rural Zaragoza",
+      "distanceMeters": 145
+    },
+    "clusterDetected": false,
+    "authority": {
+      "name": "CVC DAR Norte + Bomberos Voluntarios Cartago",
+      "email": "atencionalciudadano@cvc.gov.co",
+      "pqrUrl": "https://www.cvc.gov.co",
+      "phone": "119 / +57 314 848 8930"
+    },
+    "formalDraft": "Señores CVC DAR Norte: Reportamos avistamiento de fauna silvestre (yaguarundí) en zona de amortiguamiento del Corredor Rural Zaragoza (4.7252, -75.9312) para registro de biodiversidad y prevención de atropellamiento.",
+    "lat": 4.7252,
+    "lng": -75.9312,
+    "status": "Recibido",
+    "createdAt": "2026-12-19T13:15:00Z"
+  },
+  {
+    "id": "rep-seed-002",
+    "category": "residuos",
+    "severity": "alta",
+    "title": "Acumulación de escombros (RCD) en ribera",
+    "summary": "Depósito irregular de escombros y plásticos junto a sendero peatonal próximo al Parque de la Isleta.",
+    "safetyProtocol": "Evita manipular residuos cortopunzantes o bolsas cerradas. Toma evidencia a distancia segura.",
+    "nearestCorridor": {
+      "name": "Parque de la Isleta y Ribera Norte",
+      "distanceMeters": 95
+    },
+    "clusterDetected": false,
+    "authority": {
+      "name": "Cartaseo / Secretaría de Medio Ambiente Cartago",
+      "email": "administracion@cartaseo.com",
+      "pqrUrl": "https://pqr.cartaseo.com",
+      "phone": "+57 314 848 8930"
+    },
+    "formalDraft": "Señores Cartaseo / Secretaría de Medio Ambiente: Solicitamos atención prioritaria por punto crítico de escombros (RCD) a 95 m del Parque de la Isleta (4.7491, -75.9146).",
+    "lat": 4.7491,
+    "lng": -75.9146,
+    "status": "En verificación",
+    "createdAt": "2026-12-19T13:30:00Z"
+  }
+]

@@ -1,0 +1,260 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import express from "express";
+import cors from "cors";
+import multer from "multer";
+import dotenv from "dotenv";
+import { GoogleGenAI } from "@google/genai";
+import {
+  computeCorridorHealthIndex,
+  corridorsToGeoJSON,
+  detectCluster,
+  findNearestCorridor,
+  reportsToCSV,
+  reportsToGeoJSON
+} from "./geo.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_DIR = path.resolve(__dirname, "..");
+const DATA_DIR = path.join(ROOT_DIR, "data");
+const FRONTEND_DIR = path.join(ROOT_DIR, "frontend");
+const CORRIDORS_FILE = path.join(DATA_DIR, "corridors.json");
+const REPORTS_FILE = path.join(DATA_DIR, "reports.json");
+
+dotenv.config({ path: path.join(ROOT_DIR, ".env") });
+
+const app = express();
+const PORT = Number(process.env.PORT || 3000);
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
+
+app.use(cors());
+app.use(express.json());
+if (fs.existsSync(FRONTEND_DIR)) {
+  app.use(express.static(FRONTEND_DIR));
+}
+
+function loadCorridorsData() {
+  return JSON.parse(fs.readFileSync(CORRIDORS_FILE, "utf-8"));
+}
+
+function loadReports() {
+  if (!fs.existsSync(REPORTS_FILE)) return [];
+  return JSON.parse(fs.readFileSync(REPORTS_FILE, "utf-8"));
+}
+
+function saveReports(reports) {
+  fs.writeFileSync(REPORTS_FILE, JSON.stringify(reports, null, 2), "utf-8");
+}
+
+function heuristicFallback(note, lat, lng, nearestCorridor) {
+  const txt = (note || "").toLowerCase();
+  let category = "residuos";
+  let severity = "media";
+  let title = "Alerta ambiental ciudadana en Cartago";
+  let safetyProtocol = "Mantén una distancia prudente del punto reportado y evita manipular residuos o sustancias desconocidas.";
+
+  if (/yaguarund|fauna|animal|zarig|iguana|ave|serpiente|perro|gato/.test(txt)) {
+    category = "fauna";
+    severity = /herid|atropell|riesgo/.test(txt) ? "alta" : "media";
+    title = "Avistamiento / alerta de fauna silvestre";
+    safetyProtocol = "No te acerques, no alimentes ni intentes capturar al animal. Mantén distancia de 15 m y alerta a CVC o Bomberos.";
+  } else if (/vertim|agua|quebrada|rio|río|espuma|aceite|olor/.test(txt)) {
+    category = "vertimiento";
+    severity = "alta";
+    title = "Posible vertimiento o afectación hídrica";
+    safetyProtocol = "No entres en contacto con el agua ni inhales vapores cercanos. Registra la evidencia desde la orilla segura.";
+  } else if (/árbol|arbol|tala|rama|poda|caída|caida/.test(txt)) {
+    category = "arbolado";
+    severity = "media";
+    title = "Novedad en arbolado urbano / cobertura verde";
+    safetyProtocol = "Si hay ramas inestables o riesgo eléctrico, mantente fuera del área de caída y señaliza a distancia.";
+  }
+
+  return {
+    category,
+    severity,
+    title,
+    summary: note?.trim() || `Reporte georreferenciado cerca de ${nearestCorridor.name} (${nearestCorridor.distanceMeters} m).`,
+    safetyProtocol,
+    formalDraft: `Señores entidad competente: Reportamos evento de tipo ${category} (severidad ${severity}) en las coordenadas (${lat}, ${lng}), a ${nearestCorridor.distanceMeters} m de ${nearestCorridor.name}. Se solicita verificación en campo.`
+  };
+}
+
+async function analyzeWithGemini({ photoFile, audioFile, note, lat, lng, nearestCorridor }) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === "your_gemini_api_key_here") {
+    return heuristicFallback(note, lat, lng, nearestCorridor);
+  }
+
+  const ai = new GoogleGenAI({ apiKey });
+  const parts = [
+    {
+      text: `Eres el agente ambiental multimodal "Ojo del Yaguarundí" en Cartago, Valle del Cauca, Colombia.
+Analiza la evidencia adjunta (foto, audio y/o nota) en coordenadas (${lat}, ${lng}), ubicadas a ${nearestCorridor.distanceMeters} m del corredor "${nearestCorridor.name}".
+Nota del ciudadano: "${note || "Sin nota escrita"}".
+
+Responde EXCLUSIVAMENTE un JSON válido con esta estructura exacta:
+{
+  "category": "residuos" | "vertimiento" | "fauna" | "arbolado",
+  "severity": "baja" | "media" | "alta" | "critica",
+  "title": "Título breve de máximo 60 caracteres",
+  "summary": "Resumen técnico claro en español de 1 a 2 frases",
+  "safetyProtocol": "Protocolo de seguridad inmediato y accionable para el ciudadano en 1 a 2 frases",
+  "formalDraft": "Borrador corto de radicado formal dirigido a la autoridad ambiental de Cartago con ubicación y hechos"
+}`
+    }
+  ];
+
+  if (photoFile) {
+    parts.push({
+      inlineData: {
+        mimeType: photoFile.mimetype || "image/jpeg",
+        data: photoFile.buffer.toString("base64")
+      }
+    });
+  }
+  if (audioFile) {
+    parts.push({
+      inlineData: {
+        mimeType: audioFile.mimetype || "audio/webm",
+        data: audioFile.buffer.toString("base64")
+      }
+    });
+  }
+
+  const response = await ai.models.generateContent({
+    model: "gemini-2.5-flash",
+    contents: [{ role: "user", parts }],
+    config: { responseMimeType: "application/json" }
+  });
+
+  const parsed = JSON.parse(response.text);
+  const validCategories = new Set(["residuos", "vertimiento", "fauna", "arbolado"]);
+  const validSeverities = new Set(["baja", "media", "alta", "critica"]);
+
+  return {
+    category: validCategories.has(parsed.category) ? parsed.category : "residuos",
+    severity: validSeverities.has(parsed.severity) ? parsed.severity : "media",
+    title: parsed.title || "Reporte ambiental en Cartago",
+    summary: parsed.summary || "Evidencia ambiental procesada.",
+    safetyProtocol: parsed.safetyProtocol || "Mantén distancia segura del punto reportado.",
+    formalDraft: parsed.formalDraft || `Reporte ambiental en (${lat}, ${lng}) cerca de ${nearestCorridor.name}.`
+  };
+}
+
+app.get("/api/health", (_req, res) => {
+  res.json({ ok: true, service: "ojo-del-yaguarundi", timestamp: new Date().toISOString() });
+});
+
+app.get("/api/corridors", (_req, res) => {
+  const { corridors } = loadCorridorsData();
+  res.json(corridorsToGeoJSON(corridors));
+});
+
+app.get("/api/reports", (_req, res) => {
+  const reports = loadReports();
+  const corridorHealthIndex = computeCorridorHealthIndex(reports);
+  const activeClusters = reports.filter((r) => r.clusterDetected && r.status !== "Atendido").length;
+  res.json({
+    corridorHealthIndex,
+    activeClusters,
+    totalReports: reports.length,
+    reports
+  });
+});
+
+app.post(
+  "/api/analyze",
+  upload.fields([
+    { name: "photo", maxCount: 1 },
+    { name: "audio", maxCount: 1 }
+  ]),
+  async (req, res) => {
+    try {
+      const lat = Number(req.body.lat || 4.7469);
+      const lng = Number(req.body.lng || -75.9119);
+      const note = req.body.note || "";
+      const photoFile = req.files?.photo?.[0] || null;
+      const audioFile = req.files?.audio?.[0] || null;
+
+      const { corridors, authorities } = loadCorridorsData();
+      const existingReports = loadReports();
+      const nearestCorridor = findNearestCorridor(lat, lng, corridors);
+      const clusterDetected = detectCluster(lat, lng, existingReports, 400);
+
+      let aiResult;
+      try {
+        aiResult = await analyzeWithGemini({ photoFile, audioFile, note, lat, lng, nearestCorridor });
+      } catch (err) {
+        console.warn("Gemini fallback triggered:", err.message);
+        aiResult = heuristicFallback(note, lat, lng, nearestCorridor);
+      }
+
+      const authority = authorities[aiResult.category] || authorities.residuos;
+      const newReport = {
+        id: `rep-${Date.now()}`,
+        ...aiResult,
+        nearestCorridor,
+        clusterDetected,
+        authority,
+        lat,
+        lng,
+        status: "Recibido",
+        createdAt: new Date().toISOString()
+      };
+
+      const updatedReports = [newReport, ...existingReports];
+      saveReports(updatedReports);
+
+      res.status(201).json({
+        ...newReport,
+        corridorHealthIndex: computeCorridorHealthIndex(updatedReports)
+      });
+    } catch (error) {
+      console.error("Error in /api/analyze:", error);
+      res.status(500).json({ error: "No se pudo procesar el reporte ambiental." });
+    }
+  }
+);
+
+app.patch("/api/reports/:id/status", (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body || {};
+  const allowed = new Set(["Recibido", "En verificación", "Atendido"]);
+  if (!allowed.has(status)) {
+    return res.status(400).json({ error: "Estado inválido. Usa: Recibido, En verificación o Atendido." });
+  }
+
+  const reports = loadReports();
+  const idx = reports.findIndex((r) => r.id === id);
+  if (idx === -1) {
+    return res.status(404).json({ error: "Reporte no encontrado." });
+  }
+
+  reports[idx].status = status;
+  saveReports(reports);
+  res.json({
+    report: reports[idx],
+    corridorHealthIndex: computeCorridorHealthIndex(reports)
+  });
+});
+
+app.get("/api/export", (req, res) => {
+  const format = (req.query.format || "geojson").toLowerCase();
+  const reports = loadReports();
+
+  if (format === "csv") {
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="cartago-reportes.csv"');
+    return res.send(reportsToCSV(reports));
+  }
+
+  res.setHeader("Content-Type", "application/geo+json; charset=utf-8");
+  res.setHeader("Content-Disposition", 'attachment; filename="cartago-reportes.geojson"');
+  return res.send(JSON.stringify(reportsToGeoJSON(reports), null, 2));
+});
+
+app.listen(PORT, () => {
+  console.log(`Ojo del Yaguarundí backend corriendo en http://localhost:${PORT}`);
+});

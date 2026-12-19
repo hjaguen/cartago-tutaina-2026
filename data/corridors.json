@@ -1,0 +1,86 @@
+{
+  "corridors": [
+    {
+      "id": "la-isleta",
+      "name": "Parque de la Isleta y Ribera Norte",
+      "type": "corredor_urbano",
+      "center": { "lat": 4.7495, "lng": -75.9152 },
+      "coordinates": [
+        [4.7512, -75.9185],
+        [4.7495, -75.9152],
+        [4.7478, -75.9118]
+      ]
+    },
+    {
+      "id": "rio-la-vieja",
+      "name": "Corredor Hídrico Río La Vieja",
+      "type": "rio",
+      "center": { "lat": 4.7540, "lng": -75.9210 },
+      "coordinates": [
+        [4.7610, -75.9280],
+        [4.7540, -75.9210],
+        [4.7460, -75.9160],
+        [4.7390, -75.9090]
+      ]
+    },
+    {
+      "id": "zaragoza",
+      "name": "Corredor Rural Zaragoza",
+      "type": "bosque_seco",
+      "center": { "lat": 4.7245, "lng": -75.9320 },
+      "coordinates": [
+        [4.7290, -75.9270],
+        [4.7245, -75.9320],
+        [4.7195, -75.9375]
+      ]
+    },
+    {
+      "id": "modin",
+      "name": "Corredor Modín (Hábitat Yaguarundí)",
+      "type": "bosque_seco",
+      "center": { "lat": 4.7110, "lng": -75.9480 },
+      "coordinates": [
+        [4.7160, -75.9430],
+        [4.7110, -75.9480],
+        [4.7060, -75.9535]
+      ]
+    },
+    {
+      "id": "quebrada-el-pital",
+      "name": "Quebrada El Pital",
+      "type": "quebrada",
+      "center": { "lat": 4.7415, "lng": -75.9045 },
+      "coordinates": [
+        [4.7450, -75.9010],
+        [4.7415, -75.9045],
+        [4.7380, -75.9080]
+      ]
+    }
+  ],
+  "authorities": {
+    "residuos": {
+      "name": "Cartaseo / Secretaría de Medio Ambiente Cartago",
+      "email": "administracion@cartaseo.com",
+      "pqrUrl": "https://pqr.cartaseo.com",
+      "phone": "+57 314 848 8930"
+    },
+    "vertimiento": {
+      "name": "CVC DAR Norte - Cartago",
+      "email": "atencionalciudadano@cvc.gov.co",
+      "pqrUrl": "https://www.cvc.gov.co",
+      "phone": "(602) 214 2839"
+    },
+    "fauna": {
+      "name": "CVC DAR Norte + Bomberos Voluntarios Cartago",
+      "email": "atencionalciudadano@cvc.gov.co",
+      "pqrUrl": "https://www.cvc.gov.co",
+      "phone": "119 / +57 314 848 8930"
+    },
+    "arbolado": {
+      "name": "Secretaría de Medio Ambiente Cartago / CIDEA",
+      "email": "administracion@cartaseo.com",
+      "pqrUrl": "https://www.cartago.gov.co",
+      "phone": "(602) 214 2839"
+    }
+  }
+}
