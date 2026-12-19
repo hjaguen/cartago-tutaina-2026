@@ -13,14 +13,54 @@ export function haversineMeters(lat1, lng1, lat2, lng2) {
   return Math.round(2 * EARTH_RADIUS_M * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
+/**
+ * Shortest distance in meters from point (pLat, pLng) to line segment (aLat, aLng)-(bLat, bLng).
+ */
+export function pointToSegmentMeters(pLat, pLng, aLat, aLng, bLat, bLng) {
+  const cosLat = Math.cos(toRad(pLat));
+  const ax = aLng * cosLat;
+  const ay = aLat;
+  const bx = bLng * cosLat;
+  const by = bLat;
+  const px = pLng * cosLat;
+  const py = pLat;
+
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  let t = 0;
+  if (lenSq > 0) {
+    t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+  }
+  const projLat = aLat + t * (bLat - aLat);
+  const projLng = aLng + t * (bLng - aLng);
+  return haversineMeters(pLat, pLng, projLat, projLng);
+}
+
 export function findNearestCorridor(lat, lng, corridors) {
-  let best = { name: "Corredor Cartago", distanceMeters: 9999 };
+  let best = { id: "cartago", name: "Corredor Cartago", distanceMeters: 9999 };
   for (const corridor of corridors) {
-    const points = corridor.coordinates?.length ? corridor.coordinates : [[corridor.center.lat, corridor.center.lng]];
-    for (const [pLat, pLng] of points) {
-      const dist = haversineMeters(lat, lng, pLat, pLng);
+    const pts = corridor.coordinates?.length
+      ? corridor.coordinates
+      : [[corridor.center.lat, corridor.center.lng]];
+    if (pts.length === 1) {
+      const dist = haversineMeters(lat, lng, pts[0][0], pts[0][1]);
       if (dist < best.distanceMeters) {
-        best = { name: corridor.name, distanceMeters: dist };
+        best = { id: corridor.id, name: corridor.name, distanceMeters: dist };
+      }
+      continue;
+    }
+    for (let i = 0; i < pts.length - 1; i++) {
+      const dist = pointToSegmentMeters(
+        lat,
+        lng,
+        pts[i][0],
+        pts[i][1],
+        pts[i + 1][0],
+        pts[i + 1][1]
+      );
+      if (dist < best.distanceMeters) {
+        best = { id: corridor.id, name: corridor.name, distanceMeters: dist };
       }
     }
   }
@@ -28,14 +68,19 @@ export function findNearestCorridor(lat, lng, corridors) {
 }
 
 export function detectCluster(lat, lng, reports, radiusMeters = 400) {
+  let nearbyCount = 0;
   for (const r of reports) {
     if (r.status === "Atendido") continue;
     const dist = haversineMeters(lat, lng, r.lat, r.lng);
     if (dist <= radiusMeters) {
-      return true;
+      nearbyCount += 1;
     }
   }
-  return false;
+  return {
+    clusterDetected: nearbyCount > 0,
+    clusterCount: nearbyCount,
+    clusterRadiusMeters: radiusMeters
+  };
 }
 
 export function computeCorridorHealthIndex(reports) {
@@ -48,6 +93,16 @@ export function computeCorridorHealthIndex(reports) {
     if (r.clusterDetected) penalty += 5;
   }
   return Math.max(10, Math.min(100, 100 - penalty));
+}
+
+export function computeStats(reports) {
+  const byCategory = { residuos: 0, vertimiento: 0, fauna: 0, arbolado: 0 };
+  const byStatus = { Recibido: 0, "En verificación": 0, Atendido: 0 };
+  for (const r of reports) {
+    if (byCategory[r.category] !== undefined) byCategory[r.category] += 1;
+    if (byStatus[r.status] !== undefined) byStatus[r.status] += 1;
+  }
+  return { byCategory, byStatus };
 }
 
 export function corridorsToGeoJSON(corridors) {
@@ -78,6 +133,7 @@ export function reportsToGeoJSON(reports) {
         nearestCorridor: r.nearestCorridor?.name || "",
         distanceMeters: r.nearestCorridor?.distanceMeters ?? null,
         clusterDetected: Boolean(r.clusterDetected),
+        clusterCount: r.clusterCount ?? 0,
         authority: r.authority?.name || "",
         status: r.status,
         createdAt: r.createdAt

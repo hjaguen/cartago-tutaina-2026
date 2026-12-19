@@ -8,6 +8,7 @@ import dotenv from "dotenv";
 import { GoogleGenAI } from "@google/genai";
 import {
   computeCorridorHealthIndex,
+  computeStats,
   corridorsToGeoJSON,
   detectCluster,
   findNearestCorridor,
@@ -160,6 +161,7 @@ app.get("/api/reports", (_req, res) => {
     corridorHealthIndex,
     activeClusters,
     totalReports: reports.length,
+    stats: computeStats(reports),
     reports
   });
 });
@@ -172,16 +174,21 @@ app.post(
   ]),
   async (req, res) => {
     try {
-      const lat = Number(req.body.lat || 4.7469);
-      const lng = Number(req.body.lng || -75.9119);
-      const note = req.body.note || "";
+      const rawLat = req.body.lat !== undefined && req.body.lat !== "" ? Number(req.body.lat) : 4.7469;
+      const rawLng = req.body.lng !== undefined && req.body.lng !== "" ? Number(req.body.lng) : -75.9119;
+      if (!Number.isFinite(rawLat) || !Number.isFinite(rawLng) || Math.abs(rawLat) > 90 || Math.abs(rawLng) > 180) {
+        return res.status(400).json({ error: "Coordenadas lat/lng inválidas." });
+      }
+      const lat = rawLat;
+      const lng = rawLng;
+      const note = String(req.body.note || "").slice(0, 1500);
       const photoFile = req.files?.photo?.[0] || null;
       const audioFile = req.files?.audio?.[0] || null;
 
       const { corridors, authorities } = loadCorridorsData();
       const existingReports = loadReports();
       const nearestCorridor = findNearestCorridor(lat, lng, corridors);
-      const clusterDetected = detectCluster(lat, lng, existingReports, 400);
+      const clusterInfo = detectCluster(lat, lng, existingReports, 400);
 
       let aiResult;
       try {
@@ -196,7 +203,7 @@ app.post(
         id: `rep-${Date.now()}`,
         ...aiResult,
         nearestCorridor,
-        clusterDetected,
+        ...clusterInfo,
         authority,
         lat,
         lng,

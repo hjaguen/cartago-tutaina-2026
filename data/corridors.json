@@ -55,6 +55,17 @@
         [4.7415, -75.9045],
         [4.7380, -75.9080]
       ]
+    },
+    {
+      "id": "quebrada-agua-cruda",
+      "name": "Quebrada Agua Cruda",
+      "type": "quebrada",
+      "center": { "lat": 4.7365, "lng": -75.9185 },
+      "coordinates": [
+        [4.7395, -75.9145],
+        [4.7365, -75.9185],
+        [4.7335, -75.9225]
+      ]
     }
   ],
   "authorities": {
