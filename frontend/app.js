@@ -6,7 +6,7 @@
   const RING_CIRCUMFERENCE = 2 * Math.PI * 18; // r = 18
   const OFFLINE_QUEUE_KEY = "yaguarundi_offline_queue_v1";
   const SEEN_REPLIES_KEY = "yaguarundi_seen_authority_replies_v1";
-  const POLL_INTERVAL_MS = 15000;
+  const POLL_INTERVAL_MS = 10000;
 
   const CATEGORY_SVGS = {
     fauna: `<svg viewBox="0 0 32 32" fill="none"><path d="M8.5 11.5C7.2 8 8.2 5.2 10.6 5.2c1.6 0 2.9 1.3 3.7 2.8a9 9 0 0 1 3.4 0c.8-1.5 2.1-2.8 3.7-2.8 2.4 0 3.4 2.8 2.1 6.3 1.5 1.8 2.2 4 2 6.4-.4 4.8-4.5 8.1-9.5 8.1s-9.1-3.3-9.5-8.1c-.2-2.4.5-4.6 2-6.4Z" fill="#F2A65A" stroke="#F5F4F1" stroke-width="1.3" stroke-linejoin="round"/><path d="M10.2 10.2c-.4-1.5-.1-2.6.7-2.6.7 0 1.4.8 1.9 1.7M21.8 10.2c.4-1.5.1-2.6-.7-2.6-.7 0-1.4.8-1.9 1.7" fill="#F5F4F1"/><circle cx="12.2" cy="15.8" r="2.1" fill="#153629"/><circle cx="19.8" cy="15.8" r="2.1" fill="#153629"/><circle cx="11.5" cy="15" r="0.75" fill="#F5F4F1"/><circle cx="19.1" cy="15" r="0.75" fill="#F5F4F1"/><ellipse cx="10.2" cy="18.6" rx="1.6" ry="0.9" fill="#F5F4F1" fill-opacity="0.7"/><ellipse cx="21.8" cy="18.6" rx="1.6" ry="0.9" fill="#F5F4F1" fill-opacity="0.7"/><path d="M14.6 18.6h2.8L16 20.3l-1.4-1.7Z" fill="#153629"/><path d="M14.4 21.4c.5.7 1.1.9 1.6.4.5.5 1.1.3 1.6-.4" stroke="#153629" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.2 17.5l2.8.3M6 19.8l2.8-.2M25.8 17.5l-2.8.3M26 19.8l-2.8-.2" stroke="#F5F4F1" stroke-width="1.2" stroke-linecap="round"/></svg>`,
@@ -69,11 +69,13 @@
     markersLayer: null,
     map: null,
     isSpeaking: false,
+    autoSpokenIds: new Set(),
     toastTimerId: null,
     seenReplyKeys: new Set(),
     unreadReplyCount: 0,
     pollTimerId: null,
-    lastReportsSignature: ""
+    lastReportsSignature: "",
+    pendingAlertReportId: null
   };
 
   // DOM helpers
@@ -618,24 +620,58 @@
     }
   }
 
-  function speakText(text) {
+  function pickFriendlySpanishVoice(voices) {
+    if (!Array.isArray(voices) || voices.length === 0) return null;
+    const spanish = voices.filter((v) => v.lang?.toLowerCase().startsWith("es"));
+    if (spanish.length === 0) return null;
+
+    const scoreVoice = (v) => {
+      const name = (v.name || "").toLowerCase();
+      const lang = (v.lang || "").toLowerCase();
+      let score = 0;
+      if (/natural|neural|online|google/.test(name)) score += 30;
+      if (/salome|salomé|dalia|sabina|paloma|helena|laura|sofia|sofía|monica|mónica|camila|paulina|elena|carmen/.test(name)) {
+        score += 25;
+      }
+      if (lang === "es-co") score += 20;
+      else if (lang === "es-419" || lang === "es-mx") score += 12;
+      else if (lang === "es-es") score += 8;
+      if (/microsoft|compact/.test(name) && !/natural|online/.test(name)) score -= 5;
+      return score;
+    };
+
+    return [...spanish].sort((a, b) => scoreVoice(b) - scoreVoice(a))[0];
+  }
+
+  function buildFriendlyAdvice(rawProtocol, report) {
+    const clean = String(rawProtocol || "").trim();
+    if (!clean) return "";
+    const cat = report?.category;
+    const intro =
+      cat === "emergencia"
+        ? "Atención, por favor cuídate mucho en la zona. Ten presente este consejo: "
+        : "¡Qué buena acción reportar esto! Para cuidarte en el lugar, ten en cuenta este consejo: ";
+    return `${intro}${clean} Cuídate mucho.`;
+  }
+
+  function speakText(text, { isAuto = false, report = null } = {}) {
     if (!("speechSynthesis" in window)) {
-      showToast("Tu navegador no soporta lectura por voz.");
+      if (!isAuto) showToast("Tu navegador no soporta lectura por voz.");
       return;
     }
 
     if (state.isSpeaking) {
-      stopSpeaking();
+      if (!isAuto) stopSpeaking();
       return;
     }
 
+    const spokenText = buildFriendlyAdvice(text, report);
+    if (!spokenText) return;
+
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(spokenText);
     const voices = window.speechSynthesis.getVoices();
-    const preferred =
-      voices.find((v) => v.lang.toLowerCase() === "es-co") ||
-      voices.find((v) => v.lang.toLowerCase() === "es-es") ||
-      voices.find((v) => v.lang.toLowerCase().startsWith("es"));
+    const preferred = pickFriendlySpanishVoice(voices);
 
     if (preferred) {
       utterance.voice = preferred;
@@ -643,7 +679,9 @@
     } else {
       utterance.lang = "es-CO";
     }
-    utterance.rate = 1.0;
+    utterance.rate = 0.96;
+    utterance.pitch = 1.07;
+    utterance.volume = 1.0;
 
     utterance.onstart = () => {
       state.isSpeaking = true;
@@ -653,7 +691,11 @@
     utterance.onend = stopSpeaking;
     utterance.onerror = stopSpeaking;
 
-    window.speechSynthesis.speak(utterance);
+    try {
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      stopSpeaking();
+    }
   }
 
   // ============ WOW RESULT CARD ============
@@ -1009,6 +1051,11 @@
         }
 
         applyAnalyzedReport(data);
+
+        if (data?.safetyProtocol && data?.id && !state.autoSpokenIds.has(data.id)) {
+          state.autoSpokenIds.add(data.id);
+          speakText(data.safetyProtocol, { isAuto: true, report: data });
+        }
 
         // Limpiar formulario para el siguiente reporte
         $("noteInput").value = "";
@@ -1629,7 +1676,16 @@
           const updatedCurrent = state.reports.find((r) => r.id === state.currentReport.id);
           if (updatedCurrent) renderResultCard(updatedCurrent, false);
         }
-        processNewAuthorityReplies(state.reports, { seedOnly: false });
+        const foundNew = processNewAuthorityReplies(state.reports, { seedOnly: false });
+        if (data.processed > 0 && !foundNew) {
+          const latestReplyReport = state.reports.find((r) =>
+            r.timeline?.some((ev) => ev.type === "authority_reply")
+          );
+          if (latestReplyReport) {
+            const replyEvents = latestReplyReport.timeline.filter((ev) => ev.type === "authority_reply");
+            showAuthorityAlertBanner(latestReplyReport, replyEvents[replyEvents.length - 1]);
+          }
+        }
       }
 
       if (data.processed > 0) {
@@ -1714,7 +1770,23 @@
     renderUnreadReplyBadge();
   }
 
+  function showAuthorityAlertBanner(report, event) {
+    if (!report || !event) return;
+    const code = report.caseCode || report.id;
+    const actor = event.actor || report.authority?.name || "Autoridad";
+    state.pendingAlertReportId = report.id;
+    $("authorityAlertTitle").textContent = `📬 [${code}] Respuesta de ${actor}`;
+    $("authorityAlertBody").textContent = event.message || "Nueva actualización del caso.";
+    $("authorityAlertBanner").classList.remove("hidden");
+  }
+
+  function hideAuthorityAlertBanner() {
+    $("authorityAlertBanner").classList.add("hidden");
+    state.pendingAlertReportId = null;
+  }
+
   function openReportInSeguimiento(reportId) {
+    hideAuthorityAlertBanner();
     switchTab("seguimiento");
     clearUnreadReplyBadge();
     setTimeout(() => {
@@ -1722,7 +1794,7 @@
       if (card) {
         card.scrollIntoView({ behavior: "smooth", block: "center" });
         card.classList.add("highlight-case");
-        setTimeout(() => card.classList.remove("highlight-case"), 3500);
+        setTimeout(() => card.classList.remove("highlight-case"), 4000);
       }
     }, 120);
   }
@@ -1750,16 +1822,28 @@
       saveSeenReplyKeys();
     }
 
-    if (seedOnly || newReplies.length === 0) return;
+    if (seedOnly || newReplies.length === 0) return false;
 
     if (state.activeTab !== "seguimiento") {
       state.unreadReplyCount += newReplies.length;
       renderUnreadReplyBadge();
+    } else {
+      setTimeout(() => {
+        for (const item of newReplies) {
+          const card = document.querySelector(`[data-report-card-id="${CSS.escape(item.report.id)}"]`);
+          if (card) {
+            card.classList.add("highlight-case");
+            setTimeout(() => card.classList.remove("highlight-case"), 4500);
+          }
+        }
+      }, 80);
     }
 
     const latest = newReplies[newReplies.length - 1];
     const code = latest.report.caseCode || latest.report.id;
     const msgSnippet = String(latest.event.message || "Nueva actualización").slice(0, 95);
+
+    showAuthorityAlertBanner(latest.report, latest.event);
 
     showToast(`📬 [${code}] Nueva respuesta de autoridad: ${msgSnippet}`, {
       duration: 7000,
@@ -1779,6 +1863,7 @@
         // ignorar restricciones de notificación en el entorno
       }
     }
+    return true;
   }
 
   function computeReportsSignature(reports) {
@@ -1876,7 +1961,7 @@
 
     $("speakProtocolBtn").addEventListener("click", () => {
       const text = state.currentReport?.safetyProtocol || $("resultSafetyProtocol").textContent;
-      if (text) speakText(text);
+      if (text) speakText(text, { isAuto: false, report: state.currentReport });
     });
 
     $("copyDraftBtn").addEventListener("click", async () => {
@@ -1909,6 +1994,16 @@
       renderAuthoritiesList();
     });
     $("resetDemoBtn").addEventListener("click", handleDemoReset);
+    $("authorityAlertViewBtn").addEventListener("click", () => {
+      if (state.pendingAlertReportId) {
+        openReportInSeguimiento(state.pendingAlertReportId);
+      } else {
+        hideAuthorityAlertBanner();
+        switchTab("seguimiento");
+      }
+    });
+    $("authorityAlertCloseBtn").addEventListener("click", hideAuthorityAlertBanner);
+
     $("pollEmailBtn").addEventListener("click", pollAuthorityReplies);
     $("fileOfficialEmailBtn").addEventListener("click", () => {
       if (state.currentReport?.id) {

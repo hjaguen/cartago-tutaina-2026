@@ -103,6 +103,21 @@
   </header>
 
   <main class="app-shell">
+    <!-- Banner persistente de nueva respuesta de autoridad -->
+    <div class="authority-alert-banner hidden" id="authorityAlertBanner" role="alert" aria-live="assertive">
+      <div class="authority-alert-content">
+        <span class="authority-alert-ico" aria-hidden="true">📬</span>
+        <div class="authority-alert-text">
+          <strong id="authorityAlertTitle">Respuesta de autoridad</strong>
+          <p id="authorityAlertBody">-</p>
+        </div>
+      </div>
+      <div class="authority-alert-actions">
+        <button type="button" class="btn-alert-view" id="authorityAlertViewBtn">Ver caso</button>
+        <button type="button" class="btn-alert-close" id="authorityAlertCloseBtn" aria-label="Cerrar notificación">×</button>
+      </div>
+    </div>
+
     <!-- Espacio principal: Reportar + Mapa Vivo (en móvil son pestañas separadas; en desktop conviven lado a lado) -->
     <div class="workspace-grid" id="workspaceGrid">
       <!-- PANEL 1: Captura rápida + Tarjeta Momento Wow -->
