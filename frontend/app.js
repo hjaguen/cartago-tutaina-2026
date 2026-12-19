@@ -629,32 +629,52 @@
       const name = (v.name || "").toLowerCase();
       const lang = (v.lang || "").toLowerCase();
       let score = 0;
-      if (/natural|neural|online|google/.test(name)) score += 30;
-      if (/salome|salomé|dalia|sabina|paloma|helena|laura|sofia|sofía|monica|mónica|camila|paulina|elena|carmen/.test(name)) {
-        score += 25;
+
+      // Prioridad máxima a voces neuronales / naturales / Google (son fluidas y humanas)
+      if (/natural|neural|online/.test(name)) score += 120;
+      if (/google/.test(name)) score += 95;
+      if (!v.localService) score += 30;
+
+      // Voces dulces / femeninas en español
+      if (/salome|salomé|dalia|camila|ximena|paulina|sofia|sofía|paloma|laura|monica|mónica|elena|valeria|andrea/.test(name)) {
+        score += 35;
       }
-      if (lang === "es-co") score += 20;
-      else if (lang === "es-419" || lang === "es-mx") score += 12;
-      else if (lang === "es-es") score += 8;
-      if (/microsoft|compact/.test(name) && !/natural|online/.test(name)) score -= 5;
+
+      // Penalizar voces SAPI5 locales antiguas (suenan robóticas)
+      if (v.localService && !/natural|neural|online|google/.test(name)) {
+        score -= 50;
+      }
+
+      if (lang === "es-co") score += 22;
+      else if (lang === "es-419" || lang === "es-us" || lang === "es-mx") score += 14;
+      else if (lang === "es-es") score += 10;
+
       return score;
     };
 
     return [...spanish].sort((a, b) => scoreVoice(b) - scoreVoice(a))[0];
   }
 
+  function smoothTextForSpeech(text) {
+    return String(text || "")
+      .replace(/\s+/g, " ")
+      .replace(/\.\s+/g, ", ")
+      .replace(/\.$/, "")
+      .trim();
+  }
+
   function buildFriendlyAdvice(rawProtocol, report, isFollowUp = false) {
-    const clean = String(rawProtocol || "").trim();
+    const clean = smoothTextForSpeech(rawProtocol);
     if (!clean) return "";
     if (isFollowUp) {
-      return `Gracias por avisar ese detalle. ${clean} Cuídate mucho.`;
+      return `Gracias por contarme ese detalle, ${clean}, cuídate mucho`;
     }
     const cat = report?.category;
     const intro =
       cat === "emergencia"
-        ? "Atención, por favor cuídate mucho en la zona. Ten presente este consejo: "
-        : "¡Qué buena acción reportar esto! Para cuidarte en el lugar, ten en cuenta este consejo: ";
-    return `${intro}${clean} Cuídate mucho.`;
+        ? "Por favor ten mucho cuidado en la zona, "
+        : "Qué lindo gesto ayudar a cuidar Cartago, ";
+    return `${intro}${clean}, cuídate mucho`;
   }
 
   function speakText(text, { isAuto = false, report = null, isFollowUp = false } = {}) {
@@ -682,8 +702,8 @@
     } else {
       utterance.lang = "es-CO";
     }
-    utterance.rate = 0.96;
-    utterance.pitch = 1.07;
+    utterance.rate = 1.02;
+    utterance.pitch = 1.12;
     utterance.volume = 1.0;
 
     utterance.onstart = () => {
@@ -2081,6 +2101,9 @@
     // Preload speech voices if supported
     if ("speechSynthesis" in window) {
       window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = () => {
+        window.speechSynthesis.getVoices();
+      };
     }
 
     setupFormSubmit();
