@@ -69,6 +69,8 @@
     markersLayer: null,
     map: null,
     isSpeaking: false,
+    speechQueueId: 0,
+    currentUtterance: null,
     autoSpokenIds: new Set(),
     toastTimerId: null,
     seenReplyKeys: new Set(),
@@ -609,6 +611,8 @@
 
   // ============ SPEECH SYNTHESIS ============
   function stopSpeaking() {
+    state.speechQueueId += 1;
+    state.currentUtterance = null;
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -629,52 +633,40 @@
       const name = (v.name || "").toLowerCase();
       const lang = (v.lang || "").toLowerCase();
       let score = 0;
-
-      // Prioridad máxima a voces neuronales / naturales / Google (son fluidas y humanas)
-      if (/natural|neural|online/.test(name)) score += 120;
-      if (/google/.test(name)) score += 95;
-      if (!v.localService) score += 30;
-
-      // Voces dulces / femeninas en español
-      if (/salome|salomé|dalia|camila|ximena|paulina|sofia|sofía|paloma|laura|monica|mónica|elena|valeria|andrea/.test(name)) {
-        score += 35;
+      if (/natural|neural|online|google/.test(name)) score += 30;
+      if (/salome|salomé|dalia|sabina|paloma|helena|laura|sofia|sofía|monica|mónica|camila|paulina|elena|carmen/.test(name)) {
+        score += 25;
       }
-
-      // Penalizar voces SAPI5 locales antiguas (suenan robóticas)
-      if (v.localService && !/natural|neural|online|google/.test(name)) {
-        score -= 50;
-      }
-
-      if (lang === "es-co") score += 22;
-      else if (lang === "es-419" || lang === "es-us" || lang === "es-mx") score += 14;
-      else if (lang === "es-es") score += 10;
-
+      if (lang === "es-co") score += 20;
+      else if (lang === "es-419" || lang === "es-mx") score += 12;
+      else if (lang === "es-es") score += 8;
+      if (/microsoft|compact/.test(name) && !/natural|online/.test(name)) score -= 5;
       return score;
     };
 
     return [...spanish].sort((a, b) => scoreVoice(b) - scoreVoice(a))[0];
   }
 
-  function smoothTextForSpeech(text) {
-    return String(text || "")
-      .replace(/\s+/g, " ")
-      .replace(/\.\s+/g, ", ")
-      .replace(/\.$/, "")
-      .trim();
-  }
-
   function buildFriendlyAdvice(rawProtocol, report, isFollowUp = false) {
-    const clean = smoothTextForSpeech(rawProtocol);
+    const clean = String(rawProtocol || "").replace(/\s+/g, " ").trim();
     if (!clean) return "";
     if (isFollowUp) {
-      return `Gracias por contarme ese detalle, ${clean}, cuídate mucho`;
+      return `Gracias por avisar ese detalle. ${clean} Cuídate mucho.`;
     }
     const cat = report?.category;
     const intro =
       cat === "emergencia"
-        ? "Por favor ten mucho cuidado en la zona, "
-        : "Qué lindo gesto ayudar a cuidar Cartago, ";
-    return `${intro}${clean}, cuídate mucho`;
+        ? "Atención, por favor cuídate mucho en la zona. Ten presente este consejo: "
+        : "¡Qué buena acción reportar esto! Para cuidarte en el lugar, ten en cuenta este consejo: ";
+    return `${intro}${clean} Cuídate mucho.`;
+  }
+
+  function splitSpeechChunks(fullText) {
+    const parts = String(fullText || "")
+      .split(/(?<=[.!?])\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return parts.length > 0 ? parts : [fullText];
   }
 
   function speakText(text, { isAuto = false, report = null, isFollowUp = false } = {}) {
@@ -691,34 +683,65 @@
     const spokenText = buildFriendlyAdvice(text, report, isFollowUp);
     if (!spokenText) return;
 
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(spokenText);
+    const chunks = splitSpeechChunks(spokenText);
+    const queueId = state.speechQueueId + 1;
+    state.speechQueueId = queueId;
+
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+      window.speechSynthesis.cancel();
+    }
+
     const voices = window.speechSynthesis.getVoices();
     const preferred = pickFriendlySpanishVoice(voices);
 
-    if (preferred) {
-      utterance.voice = preferred;
-      utterance.lang = preferred.lang;
-    } else {
-      utterance.lang = "es-CO";
-    }
-    utterance.rate = 1.02;
-    utterance.pitch = 1.12;
-    utterance.volume = 1.0;
+    const speakNext = (idx) => {
+      if (state.speechQueueId !== queueId || idx >= chunks.length) {
+        if (state.speechQueueId === queueId) stopSpeaking();
+        return;
+      }
 
-    utterance.onstart = () => {
-      state.isSpeaking = true;
-      $("speakProtocolBtn").classList.add("speaking");
-      $("speakProtocolLabel").textContent = "Detener voz";
+      const utterance = new SpeechSynthesisUtterance(chunks[idx]);
+      state.currentUtterance = utterance;
+
+      if (preferred) {
+        utterance.voice = preferred;
+        utterance.lang = preferred.lang;
+      } else {
+        utterance.lang = "es-CO";
+      }
+      utterance.rate = 0.96;
+      utterance.pitch = 1.06;
+      utterance.volume = 1.0;
+
+      utterance.onstart = () => {
+        if (state.speechQueueId !== queueId) return;
+        state.isSpeaking = true;
+        $("speakProtocolBtn").classList.add("speaking");
+        $("speakProtocolLabel").textContent = "Detener voz";
+      };
+
+      utterance.onend = () => {
+        if (state.speechQueueId !== queueId) return;
+        speakNext(idx + 1);
+      };
+
+      utterance.onerror = () => {
+        if (state.speechQueueId !== queueId) return;
+        stopSpeaking();
+      };
+
+      try {
+        window.speechSynthesis.speak(utterance);
+      } catch {
+        stopSpeaking();
+      }
     };
-    utterance.onend = stopSpeaking;
-    utterance.onerror = stopSpeaking;
 
-    try {
-      window.speechSynthesis.speak(utterance);
-    } catch {
-      stopSpeaking();
-    }
+    setTimeout(() => {
+      if (state.speechQueueId === queueId) {
+        speakNext(0);
+      }
+    }, 60);
   }
 
   // ============ WOW RESULT CARD ============
