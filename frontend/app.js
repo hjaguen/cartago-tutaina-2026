@@ -7,7 +7,7 @@
   const OFFLINE_QUEUE_KEY = "yaguarundi_offline_queue_v1";
 
   const CATEGORY_SVGS = {
-    fauna: `<svg viewBox="0 0 32 32" fill="none"><path d="M7.5 11.5 6 5l6 3.5h8L26 5l-1.5 6.5c1.5 2.2 1.5 5.8-.4 8.5C22.2 23.2 19 25 16 25s-6.2-1.8-8.1-5C6 17.3 6 13.7 7.5 11.5Z" fill="#F2A65A" stroke="#F5F4F1" stroke-width="1.3"/><path d="M9.5 10l2 2M22.5 10l-2 2" stroke="#153629" stroke-width="1.4" stroke-linecap="round"/><circle cx="12" cy="14.5" r="1.4" fill="#153629"/><circle cx="20" cy="14.5" r="1.4" fill="#153629"/><path d="M14.2 18.2h3.6L16 20.4l-1.8-2.2Z" fill="#F5F4F1"/><path d="M6.5 18l4-.5M6 20.5l4.2-.2M25.5 18l-4-.5M26 20.5l-4.2-.2" stroke="#F5F4F1" stroke-width="1.2" stroke-linecap="round"/></svg>`,
+    fauna: `<svg viewBox="0 0 32 32" fill="none"><path d="M8.5 11.5C7.2 8 8.2 5.2 10.6 5.2c1.6 0 2.9 1.3 3.7 2.8a9 9 0 0 1 3.4 0c.8-1.5 2.1-2.8 3.7-2.8 2.4 0 3.4 2.8 2.1 6.3 1.5 1.8 2.2 4 2 6.4-.4 4.8-4.5 8.1-9.5 8.1s-9.1-3.3-9.5-8.1c-.2-2.4.5-4.6 2-6.4Z" fill="#F2A65A" stroke="#F5F4F1" stroke-width="1.3" stroke-linejoin="round"/><path d="M10.2 10.2c-.4-1.5-.1-2.6.7-2.6.7 0 1.4.8 1.9 1.7M21.8 10.2c.4-1.5.1-2.6-.7-2.6-.7 0-1.4.8-1.9 1.7" fill="#F5F4F1"/><circle cx="12.2" cy="15.8" r="2.1" fill="#153629"/><circle cx="19.8" cy="15.8" r="2.1" fill="#153629"/><circle cx="11.5" cy="15" r="0.75" fill="#F5F4F1"/><circle cx="19.1" cy="15" r="0.75" fill="#F5F4F1"/><ellipse cx="10.2" cy="18.6" rx="1.6" ry="0.9" fill="#F5F4F1" fill-opacity="0.7"/><ellipse cx="21.8" cy="18.6" rx="1.6" ry="0.9" fill="#F5F4F1" fill-opacity="0.7"/><path d="M14.6 18.6h2.8L16 20.3l-1.4-1.7Z" fill="#153629"/><path d="M14.4 21.4c.5.7 1.1.9 1.6.4.5.5 1.1.3 1.6-.4" stroke="#153629" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.2 17.5l2.8.3M6 19.8l2.8-.2M25.8 17.5l-2.8.3M26 19.8l-2.8-.2" stroke="#F5F4F1" stroke-width="1.2" stroke-linecap="round"/></svg>`,
     residuos: `<svg viewBox="0 0 32 32" fill="none"><path d="M7 9h14l-1.4 15.5a2 2 0 0 1-2 1.8H10.4a2 2 0 0 1-2-1.8L7 9Z" fill="#F2A65A"/><path d="M5.5 7.5h17M11 4.5h6" stroke="#F5F4F1" stroke-width="2.2" stroke-linecap="round"/><path d="M12.5 14l2-2 2 2m-4.5 3.5l1.5 2.5h3l1.5-2.5" stroke="#153629" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 15.5c1.8-2 4.5-1.5 5 1 .4 2-1.2 4.2-3 5.5 2.5.8 3.5 3.2 2.8 5-.6 1.5-2.5 2-4.8 2s-4-.5-4.5-2c-.5-1.5.5-3.8 2.5-4.8" fill="#F5F4F1"/><circle cx="7.5" cy="24.5" r="2.2" fill="#F5F4F1"/><circle cx="7.5" cy="24.5" r=".9" fill="#153629"/></svg>`,
     vertimiento: `<svg viewBox="0 0 32 32" fill="none"><rect x="3" y="6" width="11" height="8" rx="2" fill="#F2A65A"/><ellipse cx="14" cy="10" rx="2.5" ry="4" fill="#F5F4F1" stroke="#F2A65A" stroke-width="1.5"/><path d="M14 9c3.5 0 5.5 3.5 5.8 10.5M12.5 12c2.5 0 4 2.8 4.2 7.5" stroke="#F5F4F1" stroke-width="2.2" stroke-linecap="round"/><path d="M24.5 7.5s3.5 4.2 3.5 6.5a3.5 3.5 0 0 1-7 0c0-2.3 3.5-6.5 3.5-6.5Z" fill="#F5F4F1"/><path d="M4 23.5c2.5-1.6 5-1.6 7.5 0s5 1.6 7.5 0 5-1.6 7.5 0M6 27.5c2.5-1.4 5-1.4 7.5 0s5 1.4 7.5 0 5-1.4 6.5 0" stroke="#F5F4F1" stroke-width="2" stroke-linecap="round"/></svg>`,
     arbolado: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 3.5a7.5 7.5 0 0 0-7.1 9.8A5.5 5.5 0 0 0 10 24h12a5.5 5.5 0 0 0 1.1-10.7A7.5 7.5 0 0 0 16 3.5Z" fill="#F2A65A"/><path d="M16 15.5v13M16 20l-4-3.2M16 18.5l4-2.8" stroke="#153629" stroke-width="2.4" stroke-linecap="round"/><path d="M16 15.5v13" stroke="#F5F4F1" stroke-width="1.2" stroke-linecap="round"/><ellipse cx="6.5" cy="21" rx="2" ry="1" transform="rotate(-25 6.5 21)" fill="#F5F4F1"/><ellipse cx="25.5" cy="19" rx="2" ry="1" transform="rotate(20 25.5 19)" fill="#F5F4F1"/></svg>`,
@@ -218,26 +218,26 @@
     });
 
     document.querySelectorAll(".nav-btn").forEach((btn) => {
-      const activeDesktopTab = tab === "authorities" ? "authorities" : "report";
+      const activeDesktopTab = tab === "seguimiento" ? "seguimiento" : "report";
       btn.classList.toggle("active", btn.dataset.tab === activeDesktopTab);
     });
 
     const workspaceGrid = $("workspaceGrid");
     const tabReport = $("tab-report");
     const tabMap = $("tab-map");
-    const tabAuthorities = $("tab-authorities");
+    const tabSeguimiento = $("tab-seguimiento");
 
     tabReport.classList.toggle("active-mobile", tab === "report");
     tabMap.classList.toggle("active-mobile", tab === "map");
-    tabAuthorities.classList.toggle("active-mobile", tab === "authorities");
+    tabSeguimiento.classList.toggle("active-mobile", tab === "seguimiento");
 
     if (isDesktop) {
-      const showAuth = tab === "authorities";
-      workspaceGrid.classList.toggle("hidden-desktop", showAuth);
-      tabAuthorities.classList.toggle("hidden-desktop", !showAuth);
+      const showSeguimiento = tab === "seguimiento";
+      workspaceGrid.classList.toggle("hidden-desktop", showSeguimiento);
+      tabSeguimiento.classList.toggle("hidden-desktop", !showSeguimiento);
     } else {
       workspaceGrid.classList.remove("hidden-desktop");
-      tabAuthorities.classList.remove("hidden-desktop");
+      tabSeguimiento.classList.remove("hidden-desktop");
     }
 
     if ((tab === "map" || isDesktop) && state.map) {
@@ -265,6 +265,10 @@
     badge.classList.toggle("fallback", !isGpsSuccess && !sourceLabel.includes("mapa"));
   }
 
+  function isNearCartago(lat, lng) {
+    return Math.abs(lat - CARTAGO_CENTER.lat) <= 0.35 && Math.abs(lng - CARTAGO_CENTER.lng) <= 0.35;
+  }
+
   function requestGeolocation(silent = false) {
     const badge = $("gpsStatusBadge");
     if (!navigator.geolocation) {
@@ -276,7 +280,18 @@
     badge.textContent = "Buscando GPS…";
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        updateCoords(pos.coords.latitude, pos.coords.longitude, "Capturado por GPS del dispositivo", true);
+        const { latitude, longitude } = pos.coords;
+        if (!isNearCartago(latitude, longitude)) {
+          updateCoords(CARTAGO_CENTER.lat, CARTAGO_CENTER.lng, "Cartago centro (GPS fuera de zona)", false);
+          if (!silent) {
+            showToast("Tu dispositivo reportó ubicación fuera de Cartago; mapa centrado en Cartago.");
+          }
+          if (state.map && !state.isPickingOnMap) {
+            state.map.setView([CARTAGO_CENTER.lat, CARTAGO_CENTER.lng], 13);
+          }
+          return;
+        }
+        updateCoords(latitude, longitude, "Capturado por GPS del dispositivo", true);
         if (!silent) showToast("Ubicación GPS actualizada.");
         if (state.map && !state.isPickingOnMap) {
           state.map.setView([state.selectedLat, state.selectedLng], 15);
@@ -1471,6 +1486,18 @@
       renderAuthoritiesList();
     });
     $("resetDemoBtn").addEventListener("click", handleDemoReset);
+    $("toggleDirectoryBtn").addEventListener("click", () => {
+      const panel = $("authoritiesDirectoryPanel");
+      const btn = $("toggleDirectoryBtn");
+      const isHidden = panel.classList.toggle("hidden");
+      btn.classList.toggle("active", !isHidden);
+      btn.setAttribute("aria-expanded", String(!isHidden));
+    });
+    $("closeDirectoryBtn").addEventListener("click", () => {
+      $("authoritiesDirectoryPanel").classList.add("hidden");
+      $("toggleDirectoryBtn").classList.remove("active");
+      $("toggleDirectoryBtn").setAttribute("aria-expanded", "false");
+    });
     $("syncOfflineBtn").addEventListener("click", () => syncOfflineQueue(false));
     window.addEventListener("online", () => {
       renderOfflineQueueBanner();
