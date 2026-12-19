@@ -1,6 +1,7 @@
 [
   {
     "id": "rep-seed-001",
+    "caseCode": "YAG-001",
     "category": "fauna",
     "severity": "media",
     "title": "Avistamiento de yaguarundí cerca a corredor rural",
@@ -21,10 +22,19 @@
     "lat": 4.7252,
     "lng": -75.9312,
     "status": "Recibido",
+    "timeline": [
+      {
+        "timestamp": "2026-12-19T13:15:00Z",
+        "type": "created",
+        "actor": "Ciudadano",
+        "message": "Reporte registrado con georreferenciación cerca a Corredor Rural Zaragoza."
+      }
+    ],
     "createdAt": "2026-12-19T13:15:00Z"
   },
   {
     "id": "rep-seed-002",
+    "caseCode": "YAG-002",
     "category": "residuos",
     "severity": "alta",
     "title": "Acumulación de escombros (RCD) en ribera",
@@ -45,6 +55,20 @@
     "lat": 4.7491,
     "lng": -75.9146,
     "status": "En verificación",
+    "timeline": [
+      {
+        "timestamp": "2026-12-19T13:30:00Z",
+        "type": "created",
+        "actor": "Ciudadano",
+        "message": "Reporte registrado a 95 m del Parque de la Isleta."
+      },
+      {
+        "timestamp": "2026-12-19T13:35:00Z",
+        "type": "filed",
+        "actor": "Sistema",
+        "message": "Radicado oficialmente a Cartaseo [YAG-002]."
+      }
+    ],
     "createdAt": "2026-12-19T13:30:00Z"
   }
 ]

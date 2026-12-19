@@ -129,7 +129,28 @@ test("HTTP integration: analyze, followup, status update, export, and demo reset
     assert.equal(created.category, "vertimiento");
     assert.equal(created.clusterDetected, true);
     assert.ok(created.followUpQuestion);
+    assert.match(created.caseCode, /^YAG-\d+$/);
+    assert.equal(created.timeline.length, 1);
     assert.match(created.photoUrl, /^uploads\/rep-\d+\.png$/);
+
+    const filed = await fetch(`${baseUrl}/api/reports/${created.id}/file-email`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({})
+    }).then((r) => r.json());
+    assert.equal(filed.ok, true);
+    assert.equal(filed.report.timeline.at(-1).type, "filed");
+
+    const replied = await fetch(`${baseUrl}/api/reports/${created.caseCode}/authority-reply`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: "operaciones@cartaseo.com",
+        message: "Punto atendido y limpiado por cuadrilla operativa esta mañana."
+      })
+    }).then((r) => r.json());
+    assert.equal(replied.report.status, "Atendido");
+    assert.equal(replied.report.timeline.at(-1).type, "authority_reply");
 
     const imgRes = await fetch(`${baseUrl}/${created.photoUrl}`);
     assert.equal(imgRes.status, 200);

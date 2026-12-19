@@ -15,6 +15,11 @@ import {
   reportsToCSV,
   reportsToGeoJSON
 } from "./geo.js";
+import {
+  isEmailConfigured,
+  pollInboxForReplies,
+  sendOfficialReportEmail
+} from "./emailService.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
@@ -147,6 +152,63 @@ Responde EXCLUSIVAMENTE un JSON válido con esta estructura exacta:
   };
 }
 
+function heuristicReplyAnalysis(replyText) {
+  const txt = (replyText || "").toLowerCase();
+  let newStatus = "En verificación";
+  if (/atendid|resuelt|limpiad|recogid|cerrad|finaliz|completad|rescatad/.test(txt)) {
+    newStatus = "Atendido";
+  }
+  const clean = (replyText || "").trim().slice(0, 220);
+  return {
+    summary: clean || "Respuesta oficial recibida de la entidad competente.",
+    newStatus
+  };
+}
+
+async function interpretAuthorityReply(report, replyText) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === "your_gemini_api_key_here") {
+    return heuristicReplyAnalysis(replyText);
+  }
+  try {
+    const ai = new GoogleGenAI({ apiKey });
+    const response = await ai.models.generateContent({
+      model: "gemini-3.5-flash-lite",
+      contents: [
+        {
+          role: "user",
+          text: `Analiza la respuesta de una autoridad ambiental al caso ${report.caseCode} ("${report.title}").
+Respuesta recibida: "${replyText}"
+
+Devuelve EXCLUSIVAMENTE un JSON válido:
+{
+  "summary": "Resumen claro en español de máximo 180 caracteres de la acción o compromiso",
+  "newStatus": "Recibido" | "En verificación" | "Atendido"
+}`
+        }
+      ],
+      config: { responseMimeType: "application/json" }
+    });
+    const parsed = JSON.parse(response.text);
+    const allowed = new Set(["Recibido", "En verificación", "Atendido"]);
+    return {
+      summary: String(parsed.summary || replyText).slice(0, 220),
+      newStatus: allowed.has(parsed.newStatus) ? parsed.newStatus : "En verificación"
+    };
+  } catch {
+    return heuristicReplyAnalysis(replyText);
+  }
+}
+
+function nextCaseCode(reports) {
+  let maxNum = reports.length;
+  for (const r of reports) {
+    const m = String(r.caseCode || "").match(/YAG-(\d+)/i);
+    if (m) maxNum = Math.max(maxNum, Number(m[1]));
+  }
+  return `YAG-${String(maxNum + 1).padStart(3, "0")}`;
+}
+
 export function createApp({
   corridorsFile = DEFAULT_CORRIDORS_FILE,
   reportsFile = DEFAULT_REPORTS_FILE,
@@ -255,6 +317,8 @@ export function createApp({
 
         const authority = authorities[aiResult.category] || authorities.residuos;
         const reportId = `rep-${Date.now()}`;
+        const caseCode = nextCaseCode(existingReports);
+        const nowIso = new Date().toISOString();
         let photoUrl = null;
         if (photoFile?.buffer?.length) {
           const extMap = {
@@ -271,6 +335,7 @@ export function createApp({
 
         const newReport = {
           id: reportId,
+          caseCode,
           ...aiResult,
           photoUrl,
           nearestCorridor,
@@ -279,7 +344,15 @@ export function createApp({
           lat,
           lng,
           status: "Recibido",
-          createdAt: new Date().toISOString()
+          timeline: [
+            {
+              timestamp: nowIso,
+              type: "created",
+              actor: "Ciudadano",
+              message: `Reporte creado cerca a ${nearestCorridor.name} (${nearestCorridor.distanceMeters} m).`
+            }
+          ],
+          createdAt: nowIso
         };
 
         const updatedReports = [newReport, ...existingReports];
@@ -335,12 +408,103 @@ export function createApp({
     }
 
     reports[idx].status = status;
+    reports[idx].timeline = reports[idx].timeline || [];
+    reports[idx].timeline.push({
+      timestamp: new Date().toISOString(),
+      type: "status_change",
+      actor: "Autoridad / Tablero",
+      message: `Estado actualizado a ${status}.`
+    });
     saveReports(reports);
     res.json({
       report: reports[idx],
       corridorHealthIndex: computeCorridorHealthIndex(reports)
     });
   });
+
+  app.post("/api/reports/:id/file-email", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const reports = loadReports();
+      const idx = reports.findIndex((r) => r.id === id || r.caseCode === id);
+      if (idx === -1) {
+        return res.status(404).json({ error: "Reporte no encontrado." });
+      }
+      const report = reports[idx];
+      if (!report.caseCode) {
+        report.caseCode = nextCaseCode(reports);
+      }
+      const dispatch = await sendOfficialReportEmail(report, req.body?.to);
+      report.timeline = report.timeline || [];
+      report.timeline.push({
+        timestamp: new Date().toISOString(),
+        type: "filed",
+        actor: dispatch.mode === "smtp" ? "Correo Oficial" : "Sistema (Modo Demo)",
+        message: `Radicado [${report.caseCode}] enviado a ${dispatch.recipient}.`
+      });
+      saveReports(reports);
+      res.json({ ok: true, ...dispatch, report });
+    } catch (err) {
+      console.error("Error in /file-email:", err);
+      res.status(500).json({ error: `No se pudo enviar el correo: ${err.message}` });
+    }
+  });
+
+  async function processAuthorityReply(idOrCaseCode, { from, message }) {
+    const reports = loadReports();
+    const idx = reports.findIndex(
+      (r) => r.id === idOrCaseCode || String(r.caseCode).toUpperCase() === String(idOrCaseCode).toUpperCase()
+    );
+    if (idx === -1) return null;
+
+    const report = reports[idx];
+    const analysis = await interpretAuthorityReply(report, message);
+    report.status = analysis.newStatus;
+    report.timeline = report.timeline || [];
+    report.timeline.push({
+      timestamp: new Date().toISOString(),
+      type: "authority_reply",
+      actor: from || report.authority?.name || "Autoridad",
+      message: `${analysis.summary} (Estado → ${analysis.newStatus})`
+    });
+    saveReports(reports);
+    return {
+      report,
+      corridorHealthIndex: computeCorridorHealthIndex(reports)
+    };
+  }
+
+  app.post("/api/reports/:id/authority-reply", async (req, res) => {
+    const message = String(req.body?.message || "").trim();
+    if (!message) {
+      return res.status(400).json({ error: "El mensaje de respuesta es obligatorio." });
+    }
+    const result = await processAuthorityReply(req.params.id, {
+      from: req.body?.from,
+      message
+    });
+    if (!result) {
+      return res.status(404).json({ error: "Reporte no encontrado." });
+    }
+    res.json(result);
+  });
+
+  app.post("/api/email/poll", async (_req, res) => {
+    const pollResult = await pollInboxForReplies(async ({ caseCode, from, body }) => {
+      await processAuthorityReply(caseCode, { from, message: body });
+    });
+    const reports = loadReports();
+    res.json({
+      ...pollResult,
+      corridorHealthIndex: computeCorridorHealthIndex(reports),
+      reports
+    });
+  });
+
+  app.locals.pollReplies = () =>
+    pollInboxForReplies(async ({ caseCode, from, body }) => {
+      await processAuthorityReply(caseCode, { from, message: body });
+    });
 
   app.post("/api/demo/reset", (_req, res) => {
     saveReports(initialSeed);
@@ -371,5 +535,11 @@ if (!isTestRunner) {
   const app = createApp();
   app.listen(PORT, () => {
     console.log(`Ojo del Yaguarundí backend corriendo en http://localhost:${PORT}`);
+    if (isEmailConfigured()) {
+      console.log(`Trazabilidad email activa (${process.env.SMTP_USER}); polling IMAP cada 30s.`);
+      setInterval(() => {
+        app.locals.pollReplies().catch((err) => console.warn("IMAP poll error:", err.message));
+      }, 30000);
+    }
   });
 }
