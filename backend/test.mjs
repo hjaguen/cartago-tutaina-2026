@@ -100,7 +100,11 @@ test("HTTP integration: analyze, followup, status update, export, and demo reset
   const tmpReports = path.join(tmpDir, "reports.json");
   fs.copyFileSync(SEED_REPORTS_FILE, tmpReports);
 
-  const app = createApp({ corridorsFile: CORRIDORS_FILE, reportsFile: tmpReports });
+  const app = createApp({
+    corridorsFile: CORRIDORS_FILE,
+    reportsFile: tmpReports,
+    uploadsDir: path.join(tmpDir, "uploads")
+  });
   const server = app.listen(0);
   const { port } = server.address();
   const baseUrl = `http://127.0.0.1:${port}`;
@@ -113,11 +117,20 @@ test("HTTP integration: analyze, followup, status update, export, and demo reset
     form.append("lat", "4.7490");
     form.append("lng", "-75.9145");
     form.append("note", "Vertimiento con espuma blanca en la ribera");
+    const tinyPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64"
+    );
+    form.append("photo", new Blob([tinyPng], { type: "image/png" }), "evidencia.png");
 
     const created = await fetch(`${baseUrl}/api/analyze`, { method: "POST", body: form }).then((r) => r.json());
     assert.equal(created.category, "vertimiento");
     assert.equal(created.clusterDetected, true);
     assert.ok(created.followUpQuestion);
+    assert.match(created.photoUrl, /^uploads\/rep-\d+\.png$/);
+
+    const imgRes = await fetch(`${baseUrl}/${created.photoUrl}`);
+    assert.equal(imgRes.status, 200);
 
     const follow = await fetch(`${baseUrl}/api/reports/${created.id}/followup`, {
       method: "POST",

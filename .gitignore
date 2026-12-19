@@ -11,3 +11,5 @@ venv/
 .DS_Store
 dist/
 build/
+data/uploads/*
+!data/uploads/.gitkeep

@@ -20,6 +20,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
 const DATA_DIR = path.join(ROOT_DIR, "data");
 const FRONTEND_DIR = path.join(ROOT_DIR, "frontend");
+const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
 const DEFAULT_CORRIDORS_FILE = path.join(DATA_DIR, "corridors.json");
 const DEFAULT_REPORTS_FILE = path.join(DATA_DIR, "reports.json");
 
@@ -141,7 +142,8 @@ Responde EXCLUSIVAMENTE un JSON válido con esta estructura exacta:
 
 export function createApp({
   corridorsFile = DEFAULT_CORRIDORS_FILE,
-  reportsFile = DEFAULT_REPORTS_FILE
+  reportsFile = DEFAULT_REPORTS_FILE,
+  uploadsDir = UPLOADS_DIR
 } = {}) {
   const app = express();
   const upload = multer({
@@ -149,11 +151,14 @@ export function createApp({
     limits: { fileSize: 15 * 1024 * 1024 }
   });
 
+  fs.mkdirSync(uploadsDir, { recursive: true });
+
   app.use(cors());
   app.use(express.json());
   if (fs.existsSync(FRONTEND_DIR)) {
     app.use(express.static(FRONTEND_DIR));
   }
+  app.use("/uploads", express.static(uploadsDir));
 
   const loadCorridorsData = () => JSON.parse(fs.readFileSync(corridorsFile, "utf-8"));
   const loadReports = () =>
@@ -242,9 +247,25 @@ export function createApp({
         }
 
         const authority = authorities[aiResult.category] || authorities.residuos;
+        const reportId = `rep-${Date.now()}`;
+        let photoUrl = null;
+        if (photoFile?.buffer?.length) {
+          const extMap = {
+            "image/png": ".png",
+            "image/webp": ".webp",
+            "image/gif": ".gif",
+            "image/jpeg": ".jpg"
+          };
+          const ext = extMap[photoFile.mimetype] || ".jpg";
+          const filename = `${reportId}${ext}`;
+          fs.writeFileSync(path.join(uploadsDir, filename), photoFile.buffer);
+          photoUrl = `uploads/${filename}`;
+        }
+
         const newReport = {
-          id: `rep-${Date.now()}`,
+          id: reportId,
           ...aiResult,
+          photoUrl,
           nearestCorridor,
           ...clusterInfo,
           authority,
