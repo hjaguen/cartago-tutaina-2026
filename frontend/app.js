@@ -515,7 +515,7 @@
       $("submitBtnText").textContent = "Analizando evidencia con IA…";
 
       try {
-        const res = await fetch("/api/analyze", {
+        const res = await fetch("api/analyze", {
           method: "POST",
           body: formData
         });
@@ -674,7 +674,7 @@
 
     try {
       if (!state.corridorsGeoJSON) {
-        const res = await fetch("/api/corridors");
+        const res = await fetch("api/corridors");
         if (!res.ok) throw new Error("No se pudieron cargar los corredores.");
         state.corridorsGeoJSON = await res.json();
       }
@@ -781,7 +781,7 @@
       const prevSeverity = report.severity;
 
       try {
-        const res = await fetch(`/api/reports/${encodeURIComponent(report.id)}/followup`, {
+        const res = await fetch(`api/reports/${encodeURIComponent(report.id)}/followup`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ answer })
@@ -904,7 +904,7 @@
     label.textContent = "Reiniciando…";
 
     try {
-      const res = await fetch("/api/demo/reset", { method: "POST" });
+      const res = await fetch("api/demo/reset", { method: "POST" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "No se pudo reiniciar la demo.");
 
@@ -1043,7 +1043,7 @@
   async function updateReportStatus(reportId, newStatus, selectEl) {
     selectEl.disabled = true;
     try {
-      const res = await fetch(`/api/reports/${encodeURIComponent(reportId)}/status`, {
+      const res = await fetch(`api/reports/${encodeURIComponent(reportId)}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus })
@@ -1074,7 +1074,7 @@
   // ============ LOAD INITIAL DATA ============
   async function loadReports() {
     try {
-      const res = await fetch("/api/reports");
+      const res = await fetch("api/reports");
       if (!res.ok) throw new Error("Error cargando reportes");
       const data = await res.json();
 
