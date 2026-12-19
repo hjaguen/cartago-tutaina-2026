@@ -92,6 +92,12 @@
       "email": "administracion@cartaseo.com",
       "pqrUrl": "https://www.cartago.gov.co",
       "phone": "(602) 214 2839"
+    },
+    "emergencia": {
+      "name": "Bomberos Voluntarios Cartago / Gestión del Riesgo (CMGRD)",
+      "email": "emergencias@cartago.gov.co",
+      "pqrUrl": "https://www.cartago.gov.co",
+      "phone": "119 / 123"
     }
   }
 }

@@ -58,11 +58,13 @@ test("computeCorridorHealthIndex and computeStats compute expected values", () =
   const sample = [
     { category: "residuos", severity: "alta", clusterDetected: true, status: "Recibido" },
     { category: "fauna", severity: "baja", clusterDetected: false, status: "Recibido" },
-    { category: "vertimiento", severity: "critica", clusterDetected: false, status: "Atendido" }
+    { category: "vertimiento", severity: "critica", clusterDetected: false, status: "Atendido" },
+    { category: "emergencia", severity: "critica", clusterDetected: false, status: "Recibido" }
   ];
-  assert.equal(computeCorridorHealthIndex(sample), 83);
+  assert.equal(computeCorridorHealthIndex(sample), 63);
   const stats = computeStats(sample);
   assert.equal(stats.byCategory.residuos, 1);
+  assert.equal(stats.byCategory.emergencia, 1);
   assert.equal(stats.byStatus.Atendido, 1);
 });
 
@@ -132,6 +134,18 @@ test("HTTP integration: analyze, followup, status update, export, and demo reset
     const imgRes = await fetch(`${baseUrl}/${created.photoUrl}`);
     assert.equal(imgRes.status, 200);
 
+    const emergencyForm = new FormData();
+    emergencyForm.append("lat", "4.7540");
+    emergencyForm.append("lng", "-75.9210");
+    emergencyForm.append("note", "Desbordamiento de quebrada con creciente súbita");
+    const emergency = await fetch(`${baseUrl}/api/analyze`, {
+      method: "POST",
+      body: emergencyForm
+    }).then((r) => r.json());
+    assert.equal(emergency.category, "emergencia");
+    assert.equal(emergency.authority.phone, "119 / 123");
+    assert.ok(emergency.safetyProtocol);
+
     const follow = await fetch(`${baseUrl}/api/reports/${created.id}/followup`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -156,7 +170,7 @@ test("HTTP integration: analyze, followup, status update, export, and demo reset
 
     const geojson = await fetch(`${baseUrl}/api/export?format=geojson`).then((r) => r.json());
     assert.equal(geojson.type, "FeatureCollection");
-    assert.equal(geojson.features.length, 3);
+    assert.equal(geojson.features.length, 4);
 
     const reset = await fetch(`${baseUrl}/api/demo/reset`, { method: "POST" }).then((r) => r.json());
     assert.equal(reset.ok, true);

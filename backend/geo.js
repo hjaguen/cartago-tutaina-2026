@@ -96,7 +96,7 @@ export function computeCorridorHealthIndex(reports) {
 }
 
 export function computeStats(reports) {
-  const byCategory = { residuos: 0, vertimiento: 0, fauna: 0, arbolado: 0 };
+  const byCategory = { residuos: 0, vertimiento: 0, fauna: 0, arbolado: 0, emergencia: 0 };
   const byStatus = { Recibido: 0, "En verificación": 0, Atendido: 0 };
   for (const r of reports) {
     if (byCategory[r.category] !== undefined) byCategory[r.category] += 1;

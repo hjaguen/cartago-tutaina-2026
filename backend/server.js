@@ -37,7 +37,14 @@ function heuristicFallback(note, lat, lng, nearestCorridor, hasMedia) {
     ? null
     : "¿Hay escombros de construcción, basuras domésticas o riesgo de obstrucción de drenaje?";
 
-  if (/yaguarund|fauna|animal|zarig|iguana|ave|serpiente|perro|gato/.test(txt)) {
+  if (/incend|fuego|quema|humo|desbord|creciente|inund|avalanch|desliz|derrumbe/.test(txt)) {
+    category = "emergencia";
+    severity = "critica";
+    title = "Emergencia ambiental: riesgo activo";
+    safetyProtocol =
+      "Evacúa de inmediato hacia una zona alta o segura, aléjate de cauces, laderas o humo y llama de inmediato al 119 (Bomberos) o 123.";
+    followUpQuestion = "¿Hay personas, viviendas o vías bloqueadas en riesgo inmediato?";
+  } else if (/yaguarund|fauna|animal|zarig|iguana|ave|serpiente|perro|gato/.test(txt)) {
     category = "fauna";
     severity = /herid|atropell|riesgo/.test(txt) ? "alta" : "media";
     title = "Avistamiento / alerta de fauna silvestre";
@@ -89,7 +96,7 @@ Nota del ciudadano: "${note || "Sin nota escrita"}".
 
 Responde EXCLUSIVAMENTE un JSON válido con esta estructura exacta:
 {
-  "category": "residuos" | "vertimiento" | "fauna" | "arbolado",
+  "category": "residuos" | "vertimiento" | "fauna" | "arbolado" | "emergencia",
   "severity": "baja" | "media" | "alta" | "critica",
   "title": "Título breve de máximo 60 caracteres",
   "summary": "Resumen técnico claro en español de 1 a 2 frases",
@@ -124,7 +131,7 @@ Responde EXCLUSIVAMENTE un JSON válido con esta estructura exacta:
   });
 
   const parsed = JSON.parse(response.text);
-  const validCategories = new Set(["residuos", "vertimiento", "fauna", "arbolado"]);
+  const validCategories = new Set(["residuos", "vertimiento", "fauna", "arbolado", "emergencia"]);
   const validSeverities = new Set(["baja", "media", "alta", "critica"]);
 
   return {
