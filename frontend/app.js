@@ -94,15 +94,53 @@
     return raw;
   }
 
+  function getFaunaSpeciesMeta(report) {
+    const txt = `${report?.title || ""} ${report?.summary || ""} ${report?.formalDraft || ""}`;
+    if (/zarig[uü]e|chucha|fara/i.test(txt)) {
+      return {
+        src: "assets/zariguella-thumb.jpg",
+        badge: "🐾 Avistamiento de zarigüeya",
+        desc: "Ilustración de zarigüeya registrada en el corredor."
+      };
+    }
+    if (/iguana|lagart|reptil/i.test(txt)) {
+      return {
+        src: "assets/iguana-thumb.jpg",
+        badge: "🦎 Avistamiento de iguana",
+        desc: "Ilustración de iguana registrada en el corredor."
+      };
+    }
+    if (/ave|p[aá]jaro|b[uú]ho|lechuza|garza|loro|guacamay|tuc[aá]n|halc[oó]n|[aá]guila|barranquero|motmot/i.test(txt)) {
+      return {
+        src: "assets/ave-thumb.jpg",
+        badge: "🦜 Avistamiento de ave silvestre",
+        desc: "Ilustración de ave silvestre registrada en el corredor."
+      };
+    }
+    if (/serpiente|culebra|v[ií]bora|boa|coral/i.test(txt)) {
+      return {
+        src: "assets/serpiente-thumb.jpg",
+        badge: "🐍 Avistamiento de serpiente",
+        desc: "Ilustración de serpiente registrada en el corredor."
+      };
+    }
+    return {
+      src: "assets/yaguarundi-thumb.jpg",
+      badge: "🐾 Avistamiento de fauna",
+      desc: "Imagen pública del ejemplar registrado en el corredor."
+    };
+  }
+
   function getCategoryThumbnailMeta(report) {
     const safeUploaded = getSafePhotoUrl(report);
     const cat = report?.category;
 
     if (cat === "fauna") {
+      const species = getFaunaSpeciesMeta(report);
       return {
-        src: safeUploaded || "assets/yaguarundi-thumb.jpg",
-        badge: "🐾 Avistamiento de fauna",
-        desc: "Imagen pública del ejemplar registrado en el corredor.",
+        src: safeUploaded || species.src,
+        badge: species.badge,
+        desc: safeUploaded ? "Fotografía del ejemplar registrado en el corredor." : species.desc,
         ringClass: "thumb-fauna"
       };
     }
