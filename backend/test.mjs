@@ -15,8 +15,12 @@ import {
   reportsToGeoJSON
 } from "./geo.js";
 
+import os from "node:os";
+import { createApp } from "./server.js";
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CORRIDORS_FILE = path.resolve(__dirname, "../data/corridors.json");
+const SEED_REPORTS_FILE = path.resolve(__dirname, "../data/reports.json");
 
 test("haversineMeters returns 0 for identical coordinates and realistic distance in Cartago", () => {
   assert.equal(haversineMeters(4.7469, -75.9119, 4.7469, -75.9119), 0);
@@ -89,4 +93,63 @@ test("GeoJSON and CSV exports produce valid output", () => {
   const csv = reportsToCSV(sample);
   assert.match(csv, /^id,createdAt,category/);
   assert.match(csv, /"Escombros"/);
+});
+
+test("HTTP integration: analyze, followup, status update, export, and demo reset", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "yaguarundi-test-"));
+  const tmpReports = path.join(tmpDir, "reports.json");
+  fs.copyFileSync(SEED_REPORTS_FILE, tmpReports);
+
+  const app = createApp({ corridorsFile: CORRIDORS_FILE, reportsFile: tmpReports });
+  const server = app.listen(0);
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const health = await fetch(`${baseUrl}/api/health`).then((r) => r.json());
+    assert.equal(health.ok, true);
+
+    const form = new FormData();
+    form.append("lat", "4.7490");
+    form.append("lng", "-75.9145");
+    form.append("note", "Vertimiento con espuma blanca en la ribera");
+
+    const created = await fetch(`${baseUrl}/api/analyze`, { method: "POST", body: form }).then((r) => r.json());
+    assert.equal(created.category, "vertimiento");
+    assert.equal(created.clusterDetected, true);
+    assert.ok(created.followUpQuestion);
+
+    const follow = await fetch(`${baseUrl}/api/reports/${created.id}/followup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answer: "Sale de tubería lateral con olor químico." })
+    }).then((r) => r.json());
+    assert.equal(follow.report.followUpQuestion, null);
+    assert.match(follow.report.formalDraft, /tubería lateral/);
+
+    const patched = await fetch(`${baseUrl}/api/reports/${created.id}/status`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "Atendido" })
+    }).then((r) => r.json());
+    assert.equal(patched.report.status, "Atendido");
+
+    const bad = await fetch(`${baseUrl}/api/analyze`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lat: "not-a-number", lng: "-75.9" })
+    });
+    assert.equal(bad.status, 400);
+
+    const geojson = await fetch(`${baseUrl}/api/export?format=geojson`).then((r) => r.json());
+    assert.equal(geojson.type, "FeatureCollection");
+    assert.equal(geojson.features.length, 3);
+
+    const reset = await fetch(`${baseUrl}/api/demo/reset`, { method: "POST" }).then((r) => r.json());
+    assert.equal(reset.ok, true);
+    assert.equal(reset.totalReports, 2);
+  } finally {
+    server.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
