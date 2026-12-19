@@ -10,7 +10,8 @@
     fauna: { label: "Fauna", icon: "🐆", color: "#d97706" },
     residuos: { label: "Residuos", icon: "🗑️", color: "#ea580c" },
     vertimiento: { label: "Vertimiento", icon: "💧", color: "#0284c7" },
-    arbolado: { label: "Arbolado", icon: "🌳", color: "#15803d" }
+    arbolado: { label: "Arbolado", icon: "🌳", color: "#15803d" },
+    emergencia: { label: "Emergencia", icon: "🔥", color: "#dc2626" }
   };
 
   const SEVERITY_META = {
@@ -75,6 +76,11 @@
     const raw = String(report?.photoUrl || "").trim();
     if (!raw || !raw.startsWith("uploads/") || raw.includes("..")) return "";
     return raw;
+  }
+
+  function getPublicFaunaPhotoUrl(report) {
+    if (report?.category !== "fauna") return "";
+    return getSafePhotoUrl(report);
   }
 
   function showToast(message) {
@@ -451,7 +457,7 @@
 
     const photoWrap = $("resultPhotoWrap");
     const photoImg = $("resultPhotoImg");
-    const safePhotoUrl = getSafePhotoUrl(report);
+    const safePhotoUrl = getPublicFaunaPhotoUrl(report);
     if (safePhotoUrl) {
       photoImg.src = safePhotoUrl;
       photoWrap.classList.remove("hidden");
@@ -845,7 +851,7 @@
       const sev = SEVERITY_META[report.severity] || { label: report.severity };
       const mailto = buildMailtoHref(report);
       const statusClass = report.status === "En verificación" ? "En" : report.status;
-      const safePhotoUrl = getSafePhotoUrl(report);
+      const safePhotoUrl = getPublicFaunaPhotoUrl(report);
 
       const popupHtml = `
         <div class="popup-card">
@@ -855,7 +861,7 @@
             <span class="badge badge-status-${escapeHtml(statusClass)}">${escapeHtml(report.status)}</span>
           </div>
           <h4>${escapeHtml(report.title)}</h4>
-          ${safePhotoUrl ? `<img class="popup-photo" src="${escapeHtml(safePhotoUrl)}" loading="lazy" alt="Evidencia fotográfica" />` : ""}
+          ${safePhotoUrl ? `<img class="popup-photo" src="${escapeHtml(safePhotoUrl)}" loading="lazy" alt="Avistamiento de fauna" />` : ""}
           <p>${escapeHtml(report.summary)}</p>
           <div class="popup-meta">
             🌿 ${escapeHtml(report.nearestCorridor?.name || "Cartago")} (${escapeHtml(report.nearestCorridor?.distanceMeters ?? "-")} m)
@@ -1046,7 +1052,7 @@
 
   // ============ AUTHORITIES VIEW ============
   function computeLocalStats() {
-    const byCategory = { residuos: 0, vertimiento: 0, fauna: 0, arbolado: 0 };
+    const byCategory = { residuos: 0, vertimiento: 0, fauna: 0, arbolado: 0, emergencia: 0 };
     const byStatus = { Recibido: 0, "En verificación": 0, Atendido: 0 };
     for (const r of state.reports) {
       if (byCategory[r.category] !== undefined) byCategory[r.category] += 1;
@@ -1074,7 +1080,7 @@
       .join("");
 
     const catContainer = $("statsByCategory");
-    const catOrder = ["residuos", "vertimiento", "fauna", "arbolado"];
+    const catOrder = ["residuos", "vertimiento", "fauna", "arbolado", "emergencia"];
     catContainer.innerHTML = catOrder
       .map((cat) => {
         const meta = CATEGORY_META[cat];
@@ -1194,7 +1200,7 @@
         const sev = SEVERITY_META[r.severity] || { label: r.severity };
         const mailto = buildMailtoHref(r);
         const statuses = ["Recibido", "En verificación", "Atendido"];
-        const safePhotoUrl = getSafePhotoUrl(r);
+        const safePhotoUrl = getPublicFaunaPhotoUrl(r);
 
         return `
           <article class="report-item-card">
@@ -1211,9 +1217,18 @@
               <span class="report-date">${escapeHtml(formatDate(r.createdAt))}</span>
             </div>
 
-            <h3>${escapeHtml(r.title)}</h3>
-            ${safePhotoUrl ? `<img class="report-item-photo" src="${escapeHtml(safePhotoUrl)}" loading="lazy" alt="Evidencia fotográfica" />` : ""}
-            <p class="report-item-summary">${escapeHtml(r.summary)}</p>
+            ${
+              safePhotoUrl
+                ? `<div class="report-item-fauna-row">
+                    <img class="report-item-photo" src="${escapeHtml(safePhotoUrl)}" loading="lazy" alt="Avistamiento de fauna" />
+                    <div class="report-item-fauna-text">
+                      <h3>${escapeHtml(r.title)}</h3>
+                      <p class="report-item-summary">${escapeHtml(r.summary)}</p>
+                    </div>
+                  </div>`
+                : `<h3>${escapeHtml(r.title)}</h3>
+                   <p class="report-item-summary">${escapeHtml(r.summary)}</p>`
+            }
 
             <div class="report-item-meta">
               <span><strong>🌿 Corredor:</strong> ${escapeHtml(r.nearestCorridor?.name || "-")} (${escapeHtml(r.nearestCorridor?.distanceMeters ?? "-")} m)</span>
