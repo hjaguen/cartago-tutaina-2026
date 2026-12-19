@@ -121,7 +121,11 @@
           <p class="wow-summary" id="resultSummary">Resumen técnico generado por el agente.</p>
 
           <div class="wow-photo-wrap hidden" id="resultPhotoWrap">
-            <img id="resultPhotoImg" loading="lazy" alt="Evidencia fotográfica del reporte" />
+            <img id="resultPhotoImg" loading="lazy" alt="Avistamiento público de fauna silvestre" />
+            <div class="wow-photo-caption">
+              <span class="wow-photo-badge">🐾 Avistamiento de fauna</span>
+              <p>Imagen pública del ejemplar registrado en el corredor.</p>
+            </div>
           </div>
 
           <div class="corridor-callout">
@@ -268,6 +272,7 @@
                 <button type="button" class="chip" data-preset="Posible vertimiento con espuma y mal olor en la quebrada.">💧 Vertimiento</button>
                 <button type="button" class="chip" data-preset="Avistamiento de yaguarundí cruzando el corredor ecológico.">🐆 Fauna</button>
                 <button type="button" class="chip" data-preset="Árbol con rama caída obstruyendo el paso peatonal.">🌳 Arbolado</button>
+                <button type="button" class="chip" data-preset="Incendio forestal, creciente súbita o deslizamiento con riesgo activo.">🔥 Emergencia</button>
               </div>
             </div>
 
@@ -330,6 +335,7 @@
             <span class="legend-item"><i class="dot dot-residuos"></i> Residuos</span>
             <span class="legend-item"><i class="dot dot-vertimiento"></i> Vertimiento</span>
             <span class="legend-item"><i class="dot dot-arbolado"></i> Arbolado</span>
+            <span class="legend-item"><i class="dot dot-emergencia"></i> Emergencia</span>
             <span class="legend-sep" aria-hidden="true">|</span>
             <span class="legend-item"><i class="line-swatch line-corridor"></i> Corredores</span>
           </div>
@@ -396,6 +402,7 @@
             <option value="vertimiento">Vertimiento</option>
             <option value="fauna">Fauna</option>
             <option value="arbolado">Arbolado</option>
+            <option value="emergencia">Emergencia</option>
           </select>
         </div>
 

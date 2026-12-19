@@ -17,6 +17,7 @@
   --cat-residuos: #ea580c;
   --cat-vertimiento: #0284c7;
   --cat-arbolado: #15803d;
+  --cat-emergencia: #dc2626;
   --radius-lg: 18px;
   --radius-md: 12px;
   --radius-sm: 8px;
@@ -320,6 +321,7 @@ h3,
 .badge-cat-residuos { background: #ffedd5; color: #9a3412; }
 .badge-cat-vertimiento { background: #e0f2fe; color: #075985; }
 .badge-cat-arbolado { background: #dcfce7; color: #166534; }
+.badge-cat-emergencia { background: #fee2e2; color: #991b1b; }
 
 .badge-sev-baja { background: #dcfce7; color: #166534; }
 .badge-sev-media { background: #fef9c3; color: #854d0e; }
@@ -801,17 +803,45 @@ h3,
 
 .wow-photo-wrap {
   margin-bottom: 12px;
+  padding: 10px 12px;
   border-radius: var(--radius-md);
-  overflow: hidden;
-  border: 1px solid var(--border);
-  background: var(--surface-soft);
+  border: 1px solid #fde68a;
+  background: #fffbeb;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .wow-photo-wrap img {
-  width: 100%;
-  max-height: 220px;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
   object-fit: cover;
+  border: 3px solid var(--cat-fauna);
+  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.22);
+  flex-shrink: 0;
   display: block;
+}
+
+.wow-photo-caption {
+  min-width: 0;
+}
+
+.wow-photo-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #92400e;
+  margin-bottom: 2px;
+}
+
+.wow-photo-caption p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #78350f;
+  line-height: 1.38;
 }
 
 .offline-queue-banner {
@@ -1212,6 +1242,7 @@ h3,
 .dot-residuos { background: var(--cat-residuos); }
 .dot-vertimiento { background: var(--cat-vertimiento); }
 .dot-arbolado { background: var(--cat-arbolado); }
+.dot-emergencia { background: var(--cat-emergencia); }
 
 .line-swatch {
   width: 18px;
@@ -1282,12 +1313,13 @@ h3,
 }
 
 .popup-photo {
-  width: 100%;
-  height: 116px;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
   object-fit: cover;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  margin: 4px 0 7px;
+  border: 2.5px solid var(--cat-fauna);
+  box-shadow: 0 3px 10px rgba(217, 119, 6, 0.22);
+  margin: 4px auto 8px;
   display: block;
 }
 
@@ -1548,12 +1580,28 @@ h3,
   line-height: 1.45;
 }
 
+.report-item-fauna-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.report-item-fauna-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .report-item-photo {
-  width: 100%;
-  height: 150px;
+  width: 76px;
+  height: 76px;
   object-fit: cover;
-  border-radius: 10px;
-  border: 1px solid var(--border);
+  border-radius: 50%;
+  border: 3px solid var(--cat-fauna);
+  box-shadow: 0 3px 10px rgba(217, 119, 6, 0.2);
+  flex-shrink: 0;
   display: block;
 }
 
