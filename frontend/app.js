@@ -6,12 +6,20 @@
   const RING_CIRCUMFERENCE = 2 * Math.PI * 18; // r = 18
   const OFFLINE_QUEUE_KEY = "yaguarundi_offline_queue_v1";
 
+  const CATEGORY_SVGS = {
+    fauna: `<svg viewBox="0 0 32 32" fill="none"><path d="M7.5 11.5 6 5l6 3.5h8L26 5l-1.5 6.5c1.5 2.2 1.5 5.8-.4 8.5C22.2 23.2 19 25 16 25s-6.2-1.8-8.1-5C6 17.3 6 13.7 7.5 11.5Z" fill="#F2A65A" stroke="#F5F4F1" stroke-width="1.3"/><path d="M9.5 10l2 2M22.5 10l-2 2" stroke="#153629" stroke-width="1.4" stroke-linecap="round"/><circle cx="12" cy="14.5" r="1.4" fill="#153629"/><circle cx="20" cy="14.5" r="1.4" fill="#153629"/><path d="M14.2 18.2h3.6L16 20.4l-1.8-2.2Z" fill="#F5F4F1"/><path d="M6.5 18l4-.5M6 20.5l4.2-.2M25.5 18l-4-.5M26 20.5l-4.2-.2" stroke="#F5F4F1" stroke-width="1.2" stroke-linecap="round"/></svg>`,
+    residuos: `<svg viewBox="0 0 32 32" fill="none"><path d="M7 9h14l-1.4 15.5a2 2 0 0 1-2 1.8H10.4a2 2 0 0 1-2-1.8L7 9Z" fill="#F2A65A"/><path d="M5.5 7.5h17M11 4.5h6" stroke="#F5F4F1" stroke-width="2.2" stroke-linecap="round"/><path d="M12.5 14l2-2 2 2m-4.5 3.5l1.5 2.5h3l1.5-2.5" stroke="#153629" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 15.5c1.8-2 4.5-1.5 5 1 .4 2-1.2 4.2-3 5.5 2.5.8 3.5 3.2 2.8 5-.6 1.5-2.5 2-4.8 2s-4-.5-4.5-2c-.5-1.5.5-3.8 2.5-4.8" fill="#F5F4F1"/><circle cx="7.5" cy="24.5" r="2.2" fill="#F5F4F1"/><circle cx="7.5" cy="24.5" r=".9" fill="#153629"/></svg>`,
+    vertimiento: `<svg viewBox="0 0 32 32" fill="none"><rect x="3" y="6" width="11" height="8" rx="2" fill="#F2A65A"/><ellipse cx="14" cy="10" rx="2.5" ry="4" fill="#F5F4F1" stroke="#F2A65A" stroke-width="1.5"/><path d="M14 9c3.5 0 5.5 3.5 5.8 10.5M12.5 12c2.5 0 4 2.8 4.2 7.5" stroke="#F5F4F1" stroke-width="2.2" stroke-linecap="round"/><path d="M24.5 7.5s3.5 4.2 3.5 6.5a3.5 3.5 0 0 1-7 0c0-2.3 3.5-6.5 3.5-6.5Z" fill="#F5F4F1"/><path d="M4 23.5c2.5-1.6 5-1.6 7.5 0s5 1.6 7.5 0 5-1.6 7.5 0M6 27.5c2.5-1.4 5-1.4 7.5 0s5 1.4 7.5 0 5-1.4 6.5 0" stroke="#F5F4F1" stroke-width="2" stroke-linecap="round"/></svg>`,
+    arbolado: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 3.5a7.5 7.5 0 0 0-7.1 9.8A5.5 5.5 0 0 0 10 24h12a5.5 5.5 0 0 0 1.1-10.7A7.5 7.5 0 0 0 16 3.5Z" fill="#F2A65A"/><path d="M16 15.5v13M16 20l-4-3.2M16 18.5l4-2.8" stroke="#153629" stroke-width="2.4" stroke-linecap="round"/><path d="M16 15.5v13" stroke="#F5F4F1" stroke-width="1.2" stroke-linecap="round"/><ellipse cx="6.5" cy="21" rx="2" ry="1" transform="rotate(-25 6.5 21)" fill="#F5F4F1"/><ellipse cx="25.5" cy="19" rx="2" ry="1" transform="rotate(20 25.5 19)" fill="#F5F4F1"/></svg>`,
+    emergencia: `<svg viewBox="0 0 32 32" fill="none"><path d="M15 4 3.5 25.5a1.5 1.5 0 0 0 1.3 2.2h20.4a1.5 1.5 0 0 0 1.3-2.2L15 4Z" fill="#F5F4F1" stroke="#F2A65A" stroke-width="2.4"/><path d="M15 11.5c2.2 2.5 3.6 4.6 3.6 6.8a3.6 3.6 0 1 1-7.2 0c0-2.2 1.4-4.3 3.6-6.8Z" fill="#F2A65A"/><path d="M27.5 7.5v7" stroke="#F5F4F1" stroke-width="2.4" stroke-linecap="round"/><circle cx="27.5" cy="18" r="1.4" fill="#F2A65A"/></svg>`
+  };
+
   const CATEGORY_META = {
-    fauna: { label: "Fauna", icon: "🐆", color: "#d97706" },
-    residuos: { label: "Residuos", icon: "🗑️", color: "#ea580c" },
-    vertimiento: { label: "Vertimiento", icon: "💧", color: "#0284c7" },
-    arbolado: { label: "Arbolado", icon: "🌳", color: "#15803d" },
-    emergencia: { label: "Emergencia", icon: "🔥", color: "#dc2626" }
+    fauna: { label: "Fauna", icon: "🐆", svg: CATEGORY_SVGS.fauna, color: "#153629" },
+    residuos: { label: "Residuos", icon: "🗑️", svg: CATEGORY_SVGS.residuos, color: "#153629" },
+    vertimiento: { label: "Vertimiento", icon: "💧", svg: CATEGORY_SVGS.vertimiento, color: "#153629" },
+    arbolado: { label: "Arbolado", icon: "🌳", svg: CATEGORY_SVGS.arbolado, color: "#153629" },
+    emergencia: { label: "Emergencia", icon: "🔥", svg: CATEGORY_SVGS.emergencia, color: "#153629" }
   };
 
   const SEVERITY_META = {
@@ -78,9 +86,55 @@
     return raw;
   }
 
-  function getPublicFaunaPhotoUrl(report) {
-    if (report?.category !== "fauna") return "";
-    return getSafePhotoUrl(report);
+  function getCategoryThumbnailMeta(report) {
+    const safeUploaded = getSafePhotoUrl(report);
+    const cat = report?.category;
+
+    if (cat === "fauna") {
+      return {
+        src: safeUploaded || "assets/yaguarundi-thumb.jpg",
+        badge: "🐾 Avistamiento de fauna",
+        desc: "Imagen pública del ejemplar registrado en el corredor.",
+        ringClass: "thumb-fauna"
+      };
+    }
+    if (cat === "residuos") {
+      return {
+        src: safeUploaded || "assets/residuos-thumb.jpg",
+        badge: "🗑️ Residuos / Escombros",
+        desc: "Evidencia visual del punto crítico reportado.",
+        ringClass: "thumb-residuos"
+      };
+    }
+    if (cat === "vertimiento") {
+      return {
+        src: safeUploaded || "assets/vertimiento-thumb.jpg",
+        badge: "💧 Afectación hídrica",
+        desc: "Registro visual de descarga o alteración en cauce.",
+        ringClass: "thumb-vertimiento"
+      };
+    }
+    if (cat === "arbolado") {
+      return {
+        src: safeUploaded || "assets/arbolado-thumb.jpg",
+        badge: "🌳 Arbolado urbano",
+        desc: "Estado de cobertura vegetal o rama reportada.",
+        ringClass: "thumb-arbolado"
+      };
+    }
+    if (cat === "emergencia") {
+      const txt = `${report?.title || ""} ${report?.summary || ""}`;
+      const isFlood = /inund|desbord|creciente|avalanch|desliz|derrumbe|río|rio|quebrada|agua/i.test(txt);
+      return {
+        src: safeUploaded || (isFlood ? "assets/inundacion-thumb.jpg" : "assets/incendio-thumb.jpg"),
+        badge: isFlood ? "🌊 Emergencia por creciente / inundación" : "🔥 Emergencia por incendio",
+        desc: isFlood
+          ? "Alerta por desbordamiento o deslizamiento en corredor."
+          : "Alerta por quema o incendio de cobertura vegetal.",
+        ringClass: "thumb-emergencia"
+      };
+    }
+    return null;
   }
 
   function showToast(message) {
@@ -435,7 +489,7 @@
 
     const catBadge = $("resultCategoryBadge");
     catBadge.className = `badge badge-cat-${report.category}`;
-    catBadge.textContent = `${catMeta.icon} ${catMeta.label}`;
+    catBadge.innerHTML = `${catMeta.svg ? `<span class="badge-ico" aria-hidden="true">${catMeta.svg}</span>` : ""}<span>${escapeHtml(catMeta.label)}</span>`;
 
     const sevBadge = $("resultSeverityBadge");
     sevBadge.className = `badge badge-sev-${report.severity}`;
@@ -457,9 +511,13 @@
 
     const photoWrap = $("resultPhotoWrap");
     const photoImg = $("resultPhotoImg");
-    const safePhotoUrl = getPublicFaunaPhotoUrl(report);
-    if (safePhotoUrl) {
-      photoImg.src = safePhotoUrl;
+    const thumbMeta = getCategoryThumbnailMeta(report);
+    photoWrap.classList.remove("thumb-fauna", "thumb-residuos", "thumb-vertimiento", "thumb-arbolado", "thumb-emergencia");
+    if (thumbMeta) {
+      photoImg.src = thumbMeta.src;
+      photoWrap.classList.add(thumbMeta.ringClass);
+      $("resultPhotoBadge").textContent = thumbMeta.badge;
+      $("resultPhotoDesc").textContent = thumbMeta.desc;
       photoWrap.classList.remove("hidden");
     } else {
       photoImg.removeAttribute("src");
@@ -827,16 +885,20 @@
   }
 
   function createReportIcon(report) {
-    const meta = CATEGORY_META[report.category] || { icon: "📍", color: "#15803d" };
+    const meta = CATEGORY_META[report.category] || { icon: "📍", svg: "", color: "#153629" };
     const isUrgent = report.severity === "alta" || report.severity === "critica" || report.clusterDetected;
     const isDone = report.status === "Atendido";
 
+    const inner = meta.svg
+      ? `<span class="pin-svg">${meta.svg}</span>`
+      : `<span>${meta.icon}</span>`;
+
     return L.divIcon({
       className: "custom-pin-wrapper",
-      html: `<div class="custom-pin ${isUrgent && !isDone ? "pin-urgent" : ""} ${isDone ? "pin-done" : ""}" style="background:${meta.color}"><span>${meta.icon}</span></div>`,
-      iconSize: [28, 28],
-      iconAnchor: [14, 28],
-      popupAnchor: [0, -26]
+      html: `<div class="custom-pin ${isUrgent && !isDone ? "pin-urgent" : ""} ${isDone ? "pin-done" : ""}" style="background:${meta.color}">${inner}</div>`,
+      iconSize: [34, 34],
+      iconAnchor: [17, 34],
+      popupAnchor: [0, -30]
     });
   }
 
@@ -851,17 +913,17 @@
       const sev = SEVERITY_META[report.severity] || { label: report.severity };
       const mailto = buildMailtoHref(report);
       const statusClass = report.status === "En verificación" ? "En" : report.status;
-      const safePhotoUrl = getPublicFaunaPhotoUrl(report);
+      const thumbMeta = getCategoryThumbnailMeta(report);
 
       const popupHtml = `
         <div class="popup-card">
           <div class="popup-badges">
-            <span class="badge badge-cat-${escapeHtml(report.category)}">${cat.icon} ${escapeHtml(cat.label)}</span>
+            <span class="badge badge-cat-${escapeHtml(report.category)}">${cat.svg ? `<span class="badge-ico" aria-hidden="true">${cat.svg}</span>` : ""}${escapeHtml(cat.label)}</span>
             <span class="badge badge-sev-${escapeHtml(report.severity)}">${escapeHtml(sev.label)}</span>
             <span class="badge badge-status-${escapeHtml(statusClass)}">${escapeHtml(report.status)}</span>
           </div>
           <h4>${escapeHtml(report.title)}</h4>
-          ${safePhotoUrl ? `<img class="popup-photo" src="${escapeHtml(safePhotoUrl)}" loading="lazy" alt="Avistamiento de fauna" />` : ""}
+          ${thumbMeta ? `<img class="popup-photo ${escapeHtml(thumbMeta.ringClass)}" src="${escapeHtml(thumbMeta.src)}" loading="lazy" alt="${escapeHtml(thumbMeta.badge)}" />` : ""}
           <p>${escapeHtml(report.summary)}</p>
           <div class="popup-meta">
             🌿 ${escapeHtml(report.nearestCorridor?.name || "Cartago")} (${escapeHtml(report.nearestCorridor?.distanceMeters ?? "-")} m)
@@ -1086,7 +1148,8 @@
         const meta = CATEGORY_META[cat];
         return `
           <button type="button" class="stat-chip ${activeCat === cat ? "active" : ""}" data-stat-category="${escapeHtml(cat)}">
-            <span>${meta.icon} ${escapeHtml(meta.label)}</span>
+            ${meta.svg ? `<span class="stat-chip-ico" aria-hidden="true">${meta.svg}</span>` : ""}
+            <span>${escapeHtml(meta.label)}</span>
             <strong>${stats.byCategory[cat] ?? 0}</strong>
           </button>
         `;
@@ -1200,13 +1263,13 @@
         const sev = SEVERITY_META[r.severity] || { label: r.severity };
         const mailto = buildMailtoHref(r);
         const statuses = ["Recibido", "En verificación", "Atendido"];
-        const safePhotoUrl = getPublicFaunaPhotoUrl(r);
+        const thumbMeta = getCategoryThumbnailMeta(r);
 
         return `
           <article class="report-item-card">
             <div class="report-item-top">
               <div class="report-item-badges">
-                <span class="badge badge-cat-${escapeHtml(r.category)}">${cat.icon} ${escapeHtml(cat.label)}</span>
+                <span class="badge badge-cat-${escapeHtml(r.category)}">${cat.svg ? `<span class="badge-ico" aria-hidden="true">${cat.svg}</span>` : ""}${escapeHtml(cat.label)}</span>
                 <span class="badge badge-sev-${escapeHtml(r.severity)}">${escapeHtml(sev.label)}</span>
                 ${
                   r.clusterDetected
@@ -1218,9 +1281,9 @@
             </div>
 
             ${
-              safePhotoUrl
+              thumbMeta
                 ? `<div class="report-item-fauna-row">
-                    <img class="report-item-photo" src="${escapeHtml(safePhotoUrl)}" loading="lazy" alt="Avistamiento de fauna" />
+                    <img class="report-item-photo ${escapeHtml(thumbMeta.ringClass)}" src="${escapeHtml(thumbMeta.src)}" loading="lazy" alt="${escapeHtml(thumbMeta.badge)}" />
                     <div class="report-item-fauna-text">
                       <h3>${escapeHtml(r.title)}</h3>
                       <p class="report-item-summary">${escapeHtml(r.summary)}</p>
@@ -1349,6 +1412,8 @@
     // Quick preset chips
     document.querySelectorAll(".chip[data-preset]").forEach((chip) => {
       chip.addEventListener("click", () => {
+        document.querySelectorAll(".chip[data-preset]").forEach((c) => c.classList.remove("selected"));
+        chip.classList.add("selected");
         $("noteInput").value = chip.dataset.preset;
         $("noteInput").focus();
       });

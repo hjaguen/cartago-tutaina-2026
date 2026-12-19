@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Ojo del Yaguarundí — Centinela Ambiental de Cartago</title>
   <meta name="description" content="Plataforma ciudadana de reporte ambiental multimodal y monitoreo de corredores ecológicos de Cartago, Valle del Cauca." />
-  <meta name="theme-color" content="#0f241d" />
+  <meta name="theme-color" content="#153629" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -27,14 +27,14 @@
         <div class="brand-emblem" aria-hidden="true">
           <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
             <rect width="40" height="40" rx="12" fill="url(#yagGrad)" />
-            <path d="M7 20C10.5 13.5 15 10.5 20 10.5C25 10.5 29.5 13.5 33 20C29.5 26.5 25 29.5 20 29.5C15 29.5 10.5 26.5 7 20Z" stroke="#FEF3C7" stroke-width="2.2" stroke-linejoin="round" />
-            <circle cx="20" cy="20" r="5.2" fill="#F59E0B" />
-            <ellipse cx="20" cy="20" rx="1.7" ry="4.4" fill="#0F241D" />
-            <circle cx="21.6" cy="18.2" r="1.1" fill="#FFFBEB" />
+            <path d="M7 20C10.5 13.5 15 10.5 20 10.5C25 10.5 29.5 13.5 33 20C29.5 26.5 25 29.5 20 29.5C15 29.5 10.5 26.5 7 20Z" stroke="#F5F4F1" stroke-width="2.2" stroke-linejoin="round" />
+            <circle cx="20" cy="20" r="5.2" fill="#C46A3A" />
+            <ellipse cx="20" cy="20" rx="1.7" ry="4.4" fill="#1F4D3B" />
+            <circle cx="21.6" cy="18.2" r="1.1" fill="#F5F4F1" />
             <defs>
               <linearGradient id="yagGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#14532D" />
-                <stop offset="1" stop-color="#0F241D" />
+                <stop stop-color="#4E7A5B" />
+                <stop offset="1" stop-color="#1F4D3B" />
               </linearGradient>
             </defs>
           </svg>
@@ -81,11 +81,19 @@
     <!-- Navegación desktop -->
     <nav class="desktop-nav" aria-label="Vistas principales">
       <button type="button" class="nav-btn active" data-tab="report">
-        <span class="nav-ico" aria-hidden="true">📸</span>
+        <span class="nav-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm3.6 6.4-2.1 5.1-5.1 2.1 2.1-5.1 5.1-2.1ZM12 11a1 1 0 1 0 1 1 1 1 0 0 0-1-1Z"/>
+          </svg>
+        </span>
         <span>Reportar y Mapa</span>
       </button>
       <button type="button" class="nav-btn" data-tab="authorities">
-        <span class="nav-ico" aria-hidden="true">🏛️</span>
+        <span class="nav-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <path d="M7.5 4A2.5 2.5 0 0 0 5 6.5V10H4a2 2 0 0 0-2 2v5a3.5 3.5 0 0 0 7 0v-4h6v4a3.5 3.5 0 0 0 7 0v-5a2 2 0 0 0-2-2h-1V6.5A2.5 2.5 0 0 0 16.5 4h-1A1.5 1.5 0 0 0 14 5.5V9h-4V5.5A1.5 1.5 0 0 0 8.5 4h-1Z"/>
+          </svg>
+        </span>
         <span>Autoridades y Exportación</span>
       </button>
     </nav>
@@ -121,10 +129,10 @@
           <p class="wow-summary" id="resultSummary">Resumen técnico generado por el agente.</p>
 
           <div class="wow-photo-wrap hidden" id="resultPhotoWrap">
-            <img id="resultPhotoImg" loading="lazy" alt="Avistamiento público de fauna silvestre" />
+            <img id="resultPhotoImg" loading="lazy" alt="Miniatura pública del reporte" />
             <div class="wow-photo-caption">
-              <span class="wow-photo-badge">🐾 Avistamiento de fauna</span>
-              <p>Imagen pública del ejemplar registrado en el corredor.</p>
+              <span class="wow-photo-badge" id="resultPhotoBadge">🐾 Avistamiento de fauna</span>
+              <p id="resultPhotoDesc">Imagen pública del ejemplar registrado en el corredor.</p>
             </div>
           </div>
 
@@ -221,7 +229,14 @@
               <!-- Foto / Cámara -->
               <div class="media-tile">
                 <label for="photoInput" class="media-trigger">
-                  <span class="media-icon" aria-hidden="true">📷</span>
+                  <span class="duotone-badge-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none">
+                      <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H8l1.2-1.8A1.5 1.5 0 0 1 10.5 2.5h3a1.5 1.5 0 0 1 1.3.7L16 5h1.5A2.5 2.5 0 0 1 20 7.5v10A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-10Z" fill="#F2A65A"/>
+                      <circle cx="12" cy="12.5" r="3.6" fill="#F5F4F1"/>
+                      <circle cx="12" cy="12.5" r="1.7" fill="#153629"/>
+                      <circle cx="17.2" cy="8.2" r="1" fill="#F5F4F1"/>
+                    </svg>
+                  </span>
                   <span class="media-title">Tomar o subir foto</span>
                   <span class="media-sub">Cámara trasera o galería</span>
                 </label>
@@ -245,7 +260,13 @@
               <!-- Audio corto 15-30s -->
               <div class="media-tile audio-tile">
                 <button type="button" class="audio-record-btn" id="recordAudioBtn">
-                  <span class="record-dot" id="audioWave" aria-hidden="true"></span>
+                  <span class="duotone-badge-ico mic-ico" id="audioWave" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none">
+                      <rect x="9" y="2.5" width="6" height="11" rx="3" fill="#F2A65A"/>
+                      <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0" stroke="#F5F4F1" stroke-width="2" stroke-linecap="round"/>
+                      <path d="M12 18v3.5M8.5 21.5h7" stroke="#F5F4F1" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                  </span>
                   <span class="media-title" id="audioBtnTitle">Grabar audio</span>
                   <span class="media-sub" id="audioStatusText">Máx. 30 segundos</span>
                   <span class="audio-timer" id="audioTimer">00:00 / 00:30</span>
@@ -268,11 +289,36 @@
                 placeholder="Ej: Escombros junto al sendero de La Isleta, espuma en la quebrada o avistamiento de yaguarundí…"
               ></textarea>
               <div class="quick-chips" aria-label="Ejemplos rápidos">
-                <button type="button" class="chip" data-preset="Acumulación de residuos y escombros cerca a la ribera.">🗑️ Residuos</button>
-                <button type="button" class="chip" data-preset="Posible vertimiento con espuma y mal olor en la quebrada.">💧 Vertimiento</button>
-                <button type="button" class="chip" data-preset="Avistamiento de yaguarundí cruzando el corredor ecológico.">🐆 Fauna</button>
-                <button type="button" class="chip" data-preset="Árbol con rama caída obstruyendo el paso peatonal.">🌳 Arbolado</button>
-                <button type="button" class="chip" data-preset="Incendio forestal, creciente súbita o deslizamiento con riesgo activo.">🔥 Emergencia</button>
+                <button type="button" class="chip" data-preset="Acumulación de residuos y escombros cerca a la ribera.">
+                  <span class="chip-ico" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" fill="none"><path d="M7 9h14l-1.4 15.5a2 2 0 0 1-2 1.8H10.4a2 2 0 0 1-2-1.8L7 9Z" fill="#F2A65A"/><path d="M5.5 7.5h17M11 4.5h6" stroke="#F5F4F1" stroke-width="2.2" stroke-linecap="round"/><path d="M12.5 14l2-2 2 2m-4.5 3.5l1.5 2.5h3l1.5-2.5" stroke="#153629" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 15.5c1.8-2 4.5-1.5 5 1 .4 2-1.2 4.2-3 5.5 2.5.8 3.5 3.2 2.8 5-.6 1.5-2.5 2-4.8 2s-4-.5-4.5-2c-.5-1.5.5-3.8 2.5-4.8" fill="#F5F4F1"/><circle cx="7.5" cy="24.5" r="2.2" fill="#F5F4F1"/><circle cx="7.5" cy="24.5" r=".9" fill="#153629"/></svg>
+                  </span>
+                  <span class="chip-lbl">Residuos</span>
+                </button>
+                <button type="button" class="chip" data-preset="Posible vertimiento con espuma y mal olor en la quebrada.">
+                  <span class="chip-ico" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" fill="none"><rect x="3" y="6" width="11" height="8" rx="2" fill="#F2A65A"/><ellipse cx="14" cy="10" rx="2.5" ry="4" fill="#F5F4F1" stroke="#F2A65A" stroke-width="1.5"/><path d="M14 9c3.5 0 5.5 3.5 5.8 10.5M12.5 12c2.5 0 4 2.8 4.2 7.5" stroke="#F5F4F1" stroke-width="2.2" stroke-linecap="round"/><path d="M24.5 7.5s3.5 4.2 3.5 6.5a3.5 3.5 0 0 1-7 0c0-2.3 3.5-6.5 3.5-6.5Z" fill="#F5F4F1"/><path d="M4 23.5c2.5-1.6 5-1.6 7.5 0s5 1.6 7.5 0 5-1.6 7.5 0M6 27.5c2.5-1.4 5-1.4 7.5 0s5 1.4 7.5 0 5-1.4 6.5 0" stroke="#F5F4F1" stroke-width="2" stroke-linecap="round"/></svg>
+                  </span>
+                  <span class="chip-lbl">Vertimiento</span>
+                </button>
+                <button type="button" class="chip" data-preset="Avistamiento de yaguarundí cruzando el corredor ecológico.">
+                  <span class="chip-ico" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" fill="none"><path d="M7.5 11.5 6 5l6 3.5h8L26 5l-1.5 6.5c1.5 2.2 1.5 5.8-.4 8.5C22.2 23.2 19 25 16 25s-6.2-1.8-8.1-5C6 17.3 6 13.7 7.5 11.5Z" fill="#F2A65A" stroke="#F5F4F1" stroke-width="1.3"/><path d="M9.5 10l2 2M22.5 10l-2 2" stroke="#153629" stroke-width="1.4" stroke-linecap="round"/><circle cx="12" cy="14.5" r="1.4" fill="#153629"/><circle cx="20" cy="14.5" r="1.4" fill="#153629"/><path d="M14.2 18.2h3.6L16 20.4l-1.8-2.2Z" fill="#F5F4F1"/><path d="M6.5 18l4-.5M6 20.5l4.2-.2M25.5 18l-4-.5M26 20.5l-4.2-.2" stroke="#F5F4F1" stroke-width="1.2" stroke-linecap="round"/></svg>
+                  </span>
+                  <span class="chip-lbl">Fauna</span>
+                </button>
+                <button type="button" class="chip" data-preset="Árbol con rama caída obstruyendo el paso peatonal.">
+                  <span class="chip-ico" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" fill="none"><path d="M16 3.5a7.5 7.5 0 0 0-7.1 9.8A5.5 5.5 0 0 0 10 24h12a5.5 5.5 0 0 0 1.1-10.7A7.5 7.5 0 0 0 16 3.5Z" fill="#F2A65A"/><path d="M16 15.5v13M16 20l-4-3.2M16 18.5l4-2.8" stroke="#153629" stroke-width="2.4" stroke-linecap="round"/><path d="M16 15.5v13" stroke="#F5F4F1" stroke-width="1.2" stroke-linecap="round"/><ellipse cx="6.5" cy="21" rx="2" ry="1" transform="rotate(-25 6.5 21)" fill="#F5F4F1"/><ellipse cx="25.5" cy="19" rx="2" ry="1" transform="rotate(20 25.5 19)" fill="#F5F4F1"/></svg>
+                  </span>
+                  <span class="chip-lbl">Arbolado</span>
+                </button>
+                <button type="button" class="chip" data-preset="Incendio forestal, creciente súbita o deslizamiento con riesgo activo.">
+                  <span class="chip-ico" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" fill="none"><path d="M15 4 3.5 25.5a1.5 1.5 0 0 0 1.3 2.2h20.4a1.5 1.5 0 0 0 1.3-2.2L15 4Z" fill="#F5F4F1" stroke="#F2A65A" stroke-width="2.4"/><path d="M15 11.5c2.2 2.5 3.6 4.6 3.6 6.8a3.6 3.6 0 1 1-7.2 0c0-2.2 1.4-4.3 3.6-6.8Z" fill="#F2A65A"/><path d="M27.5 7.5v7" stroke="#F5F4F1" stroke-width="2.4" stroke-linecap="round"/><circle cx="27.5" cy="18" r="1.4" fill="#F2A65A"/></svg>
+                  </span>
+                  <span class="chip-lbl">Emergencia</span>
+                </button>
               </div>
             </div>
 
@@ -413,19 +459,32 @@
     </section>
   </main>
 
-  <!-- Navegación inferior fija para móviles -->
+  <!-- Navegación inferior estática (Dark Canopy Glass #153629 + #F2A65A) -->
   <nav class="mobile-bottom-nav" aria-label="Navegación móvil">
     <button type="button" class="mobile-nav-btn active" data-tab="report">
-      <span class="m-ico" aria-hidden="true">📸</span>
-      <span>Reportar</span>
+      <span class="m-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm3.6 6.4-2.1 5.1-5.1 2.1 2.1-5.1 5.1-2.1ZM12 11a1 1 0 1 0 1 1 1 1 0 0 0-1-1Z"/>
+        </svg>
+      </span>
+      <span class="m-lbl">Reportar</span>
     </button>
     <button type="button" class="mobile-nav-btn" data-tab="map">
-      <span class="m-ico" aria-hidden="true">🗺️</span>
-      <span>Mapa Vivo</span>
+      <span class="m-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2a4.5 4.5 0 0 0-4.5 4.5c0 3.2 4.5 7.5 4.5 7.5s4.5-4.3 4.5-7.5A4.5 4.5 0 0 0 12 2Zm0 6a1.5 1.5 0 1 1 1.5-1.5A1.5 1.5 0 0 1 12 8Z"/>
+          <path d="M3 12.2 8 10v10.2l-5 1.8V12.2Zm13-2.2 5 2.2v9.8l-5-1.8V10Zm-6.5 2.2 5 2v7.8l-5-2v-7.8Z"/>
+        </svg>
+      </span>
+      <span class="m-lbl">Mapa Vivo</span>
     </button>
     <button type="button" class="mobile-nav-btn" data-tab="authorities">
-      <span class="m-ico" aria-hidden="true">🏛️</span>
-      <span>Autoridades</span>
+      <span class="m-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <path d="M7.5 4A2.5 2.5 0 0 0 5 6.5V10H4a2 2 0 0 0-2 2v5a3.5 3.5 0 0 0 7 0v-4h6v4a3.5 3.5 0 0 0 7 0v-5a2 2 0 0 0-2-2h-1V6.5A2.5 2.5 0 0 0 16.5 4h-1A1.5 1.5 0 0 0 14 5.5V9h-4V5.5A1.5 1.5 0 0 0 8.5 4h-1Z"/>
+        </svg>
+      </span>
+      <span class="m-lbl">Autoridades</span>
     </button>
   </nav>
 
