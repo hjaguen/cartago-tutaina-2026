@@ -1320,6 +1320,31 @@ h3,
   color: var(--danger-600);
 }
 
+.followup-advice-box {
+  background: #eef6f1;
+  border: 1.5px solid var(--emerald-600);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 12px;
+  animation: fadeSlideUp 0.22s ease;
+}
+
+.followup-advice-head {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--forest-900);
+  margin-bottom: 4px;
+}
+
+.followup-advice-box p {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.48;
+  color: var(--ink);
+}
+
 .draft-box {
   background: var(--surface-soft);
   border: 1px solid var(--border);

@@ -629,32 +629,55 @@
       const name = (v.name || "").toLowerCase();
       const lang = (v.lang || "").toLowerCase();
       let score = 0;
-      if (/natural|neural|online|google/.test(name)) score += 30;
-      if (/salome|salomé|dalia|sabina|paloma|helena|laura|sofia|sofía|monica|mónica|camila|paulina|elena|carmen/.test(name)) {
-        score += 25;
+
+      // Prioridad máxima a voces neuronales / naturales / Google (son fluidas y humanas)
+      if (/natural|neural|online/.test(name)) score += 120;
+      if (/google/.test(name)) score += 95;
+      if (!v.localService) score += 30;
+
+      // Voces dulces / femeninas en español
+      if (/salome|salomé|dalia|camila|ximena|paulina|sofia|sofía|paloma|laura|monica|mónica|elena|valeria|andrea/.test(name)) {
+        score += 35;
       }
-      if (lang === "es-co") score += 20;
-      else if (lang === "es-419" || lang === "es-mx") score += 12;
-      else if (lang === "es-es") score += 8;
-      if (/microsoft|compact/.test(name) && !/natural|online/.test(name)) score -= 5;
+
+      // Penalizar voces SAPI5 locales antiguas (suenan robóticas)
+      if (v.localService && !/natural|neural|online|google/.test(name)) {
+        score -= 50;
+      }
+
+      if (lang === "es-co") score += 22;
+      else if (lang === "es-419" || lang === "es-us" || lang === "es-mx") score += 14;
+      else if (lang === "es-es") score += 10;
+
       return score;
     };
 
     return [...spanish].sort((a, b) => scoreVoice(b) - scoreVoice(a))[0];
   }
 
-  function buildFriendlyAdvice(rawProtocol, report) {
-    const clean = String(rawProtocol || "").trim();
+  function smoothTextForSpeech(text) {
+    return String(text || "")
+      .replace(/\s+/g, " ")
+      .replace(/\.\s+/g, ", ")
+      .replace(/\.$/, "")
+      .trim();
+  }
+
+  function buildFriendlyAdvice(rawProtocol, report, isFollowUp = false) {
+    const clean = smoothTextForSpeech(rawProtocol);
     if (!clean) return "";
+    if (isFollowUp) {
+      return `Gracias por contarme ese detalle, ${clean}, cuídate mucho`;
+    }
     const cat = report?.category;
     const intro =
       cat === "emergencia"
-        ? "Atención, por favor cuídate mucho en la zona. Ten presente este consejo: "
-        : "¡Qué buena acción reportar esto! Para cuidarte en el lugar, ten en cuenta este consejo: ";
-    return `${intro}${clean} Cuídate mucho.`;
+        ? "Por favor ten mucho cuidado en la zona, "
+        : "Qué lindo gesto ayudar a cuidar Cartago, ";
+    return `${intro}${clean}, cuídate mucho`;
   }
 
-  function speakText(text, { isAuto = false, report = null } = {}) {
+  function speakText(text, { isAuto = false, report = null, isFollowUp = false } = {}) {
     if (!("speechSynthesis" in window)) {
       if (!isAuto) showToast("Tu navegador no soporta lectura por voz.");
       return;
@@ -665,7 +688,7 @@
       return;
     }
 
-    const spokenText = buildFriendlyAdvice(text, report);
+    const spokenText = buildFriendlyAdvice(text, report, isFollowUp);
     if (!spokenText) return;
 
     window.speechSynthesis.cancel();
@@ -679,8 +702,8 @@
     } else {
       utterance.lang = "es-CO";
     }
-    utterance.rate = 0.96;
-    utterance.pitch = 1.07;
+    utterance.rate = 1.02;
+    utterance.pitch = 1.12;
     utterance.volume = 1.0;
 
     utterance.onstart = () => {
@@ -765,6 +788,14 @@
       followUpBox.classList.remove("hidden");
     } else {
       followUpBox.classList.add("hidden");
+    }
+
+    const adviceBox = $("followUpAdviceBox");
+    if (report._followUpAdvice) {
+      $("followUpAdviceText").textContent = report._followUpAdvice;
+      adviceBox.classList.remove("hidden");
+    } else {
+      adviceBox.classList.add("hidden");
     }
 
     $("resultAuthorityName").textContent = report.authority?.name || "Autoridad ambiental Cartago";
@@ -1294,6 +1325,32 @@
   }
 
   // ============ FOLLOW-UP QUESTION ============
+  function buildLocalFollowUpAdvice(_report, answer) {
+    const txt = String(answer || "").toLowerCase();
+    const tips = [];
+
+    if (/cable|el[eé]ctric|poste|energ[ií]a|transformador/.test(txt)) {
+      tips.push("No te acerques a cables o postes energizados, menos aún si hay agua; mantén distancia y llama al 119.");
+    }
+    if (/iguana|zarig[uü]e|yaguarund|fauna|animal|ave|p[aá]jaro|serpiente|culebra|tortuga|perro|gato/.test(txt)) {
+      tips.push("Si hay un animal cerca, no intentes agarrarlo ni asustarlo; dale espacio seguro para que no vaya hacia la vía o el peligro y repórtalo a CVC o Bomberos.");
+    }
+    if (/herid|atrapad|atropell|sangr|lesion/.test(txt)) {
+      tips.push("No muevas ni manipules a un animal o persona herida sin apoyo capacitado; despeja el área y pide ayuda al 119 o 123.");
+    }
+    if (/incend|fuego|humo|quema|llama/.test(txt)) {
+      tips.push("Aléjate en dirección contraria al viento para no inhalar humo y solicita apoyo inmediato al 119.");
+    }
+    if (/qu[ií]mic|aceite|espuma|olor|combustible|veneno/.test(txt)) {
+      tips.push("Evita respirar vapores o tocar el agua; quédate en una zona ventilada y segura.");
+    }
+
+    if (tips.length === 0) {
+      return "Gracias por ese dato adicional. Mantén una distancia prudente del punto y sigue las indicaciones de seguridad mientras llegan las autoridades.";
+    }
+    return tips.join(" ");
+  }
+
   function setupFollowUpForm() {
     const form = $("followUpForm");
     form.addEventListener("submit", async (e) => {
@@ -1316,6 +1373,7 @@
       btn.disabled = true;
       btn.textContent = "Actualizando…";
       const prevSeverity = report.severity;
+      const prevProtocol = report.safetyProtocol || "";
 
       try {
         const res = await fetch(`api/reports/${encodeURIComponent(report.id)}/followup`, {
@@ -1327,6 +1385,12 @@
         if (!res.ok) throw new Error(data.error || "No se pudo guardar la aclaración.");
 
         const updated = data.report;
+        const serverAdvice =
+          data.agentAdvice ||
+          (updated.safetyProtocol && updated.safetyProtocol !== prevProtocol ? updated.safetyProtocol : "");
+        const advice = serverAdvice || buildLocalFollowUpAdvice(updated, answer);
+        updated._followUpAdvice = advice;
+
         const idx = state.reports.findIndex((r) => r.id === updated.id);
         if (idx !== -1) {
           state.reports[idx] = updated;
@@ -1338,6 +1402,11 @@
         renderAuthoritiesStats();
         renderAuthoritiesList();
         renderResultCard(updated, false);
+
+        if (advice) {
+          stopSpeaking();
+          speakText(advice, { isAuto: true, report: updated, isFollowUp: true });
+        }
 
         const escalated = updated.severity !== prevSeverity;
         showToast(
@@ -2032,6 +2101,9 @@
     // Preload speech voices if supported
     if ("speechSynthesis" in window) {
       window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = () => {
+        window.speechSynthesis.getVoices();
+      };
     }
 
     setupFormSubmit();
