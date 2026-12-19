@@ -69,6 +69,7 @@
     markersLayer: null,
     map: null,
     isSpeaking: false,
+    autoSpokenIds: new Set(),
     toastTimerId: null,
     seenReplyKeys: new Set(),
     unreadReplyCount: 0,
@@ -618,24 +619,58 @@
     }
   }
 
-  function speakText(text) {
+  function pickFriendlySpanishVoice(voices) {
+    if (!Array.isArray(voices) || voices.length === 0) return null;
+    const spanish = voices.filter((v) => v.lang?.toLowerCase().startsWith("es"));
+    if (spanish.length === 0) return null;
+
+    const scoreVoice = (v) => {
+      const name = (v.name || "").toLowerCase();
+      const lang = (v.lang || "").toLowerCase();
+      let score = 0;
+      if (/natural|neural|online|google/.test(name)) score += 30;
+      if (/salome|salomé|dalia|sabina|paloma|helena|laura|sofia|sofía|monica|mónica|camila|paulina|elena|carmen/.test(name)) {
+        score += 25;
+      }
+      if (lang === "es-co") score += 20;
+      else if (lang === "es-419" || lang === "es-mx") score += 12;
+      else if (lang === "es-es") score += 8;
+      if (/microsoft|compact/.test(name) && !/natural|online/.test(name)) score -= 5;
+      return score;
+    };
+
+    return [...spanish].sort((a, b) => scoreVoice(b) - scoreVoice(a))[0];
+  }
+
+  function buildFriendlyAdvice(rawProtocol, report) {
+    const clean = String(rawProtocol || "").trim();
+    if (!clean) return "";
+    const cat = report?.category;
+    const intro =
+      cat === "emergencia"
+        ? "Atención, por favor cuídate mucho en la zona. Ten presente este consejo: "
+        : "¡Qué buena acción reportar esto! Para cuidarte en el lugar, ten en cuenta este consejo: ";
+    return `${intro}${clean} Cuídate mucho.`;
+  }
+
+  function speakText(text, { isAuto = false, report = null } = {}) {
     if (!("speechSynthesis" in window)) {
-      showToast("Tu navegador no soporta lectura por voz.");
+      if (!isAuto) showToast("Tu navegador no soporta lectura por voz.");
       return;
     }
 
     if (state.isSpeaking) {
-      stopSpeaking();
+      if (!isAuto) stopSpeaking();
       return;
     }
 
+    const spokenText = buildFriendlyAdvice(text, report);
+    if (!spokenText) return;
+
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(spokenText);
     const voices = window.speechSynthesis.getVoices();
-    const preferred =
-      voices.find((v) => v.lang.toLowerCase() === "es-co") ||
-      voices.find((v) => v.lang.toLowerCase() === "es-es") ||
-      voices.find((v) => v.lang.toLowerCase().startsWith("es"));
+    const preferred = pickFriendlySpanishVoice(voices);
 
     if (preferred) {
       utterance.voice = preferred;
@@ -643,7 +678,9 @@
     } else {
       utterance.lang = "es-CO";
     }
-    utterance.rate = 1.0;
+    utterance.rate = 0.96;
+    utterance.pitch = 1.07;
+    utterance.volume = 1.0;
 
     utterance.onstart = () => {
       state.isSpeaking = true;
@@ -653,7 +690,11 @@
     utterance.onend = stopSpeaking;
     utterance.onerror = stopSpeaking;
 
-    window.speechSynthesis.speak(utterance);
+    try {
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      stopSpeaking();
+    }
   }
 
   // ============ WOW RESULT CARD ============
@@ -1009,6 +1050,11 @@
         }
 
         applyAnalyzedReport(data);
+
+        if (data?.safetyProtocol && data?.id && !state.autoSpokenIds.has(data.id)) {
+          state.autoSpokenIds.add(data.id);
+          speakText(data.safetyProtocol, { isAuto: true, report: data });
+        }
 
         // Limpiar formulario para el siguiente reporte
         $("noteInput").value = "";
@@ -1876,7 +1922,7 @@
 
     $("speakProtocolBtn").addEventListener("click", () => {
       const text = state.currentReport?.safetyProtocol || $("resultSafetyProtocol").textContent;
-      if (text) speakText(text);
+      if (text) speakText(text, { isAuto: false, report: state.currentReport });
     });
 
     $("copyDraftBtn").addEventListener("click", async () => {
