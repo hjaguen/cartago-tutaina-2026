@@ -1,0 +1,973 @@
+(() => {
+  "use strict";
+
+  const CARTAGO_CENTER = { lat: 4.7469, lng: -75.9119 };
+  const MAX_AUDIO_SECONDS = 30;
+  const RING_CIRCUMFERENCE = 2 * Math.PI * 18; // r = 18
+
+  const CATEGORY_META = {
+    fauna: { label: "Fauna", icon: "🐆", color: "#d97706" },
+    residuos: { label: "Residuos", icon: "🗑️", color: "#ea580c" },
+    vertimiento: { label: "Vertimiento", icon: "💧", color: "#0284c7" },
+    arbolado: { label: "Arbolado", icon: "🌳", color: "#15803d" }
+  };
+
+  const SEVERITY_META = {
+    baja: { label: "Baja" },
+    media: { label: "Media" },
+    alta: { label: "Alta" },
+    critica: { label: "Crítica" }
+  };
+
+  const CORRIDOR_COLORS = {
+    bosque_seco: "#15803d",
+    rio: "#0284c7",
+    quebrada: "#0891b2",
+    corredor_urbano: "#059669"
+  };
+
+  const state = {
+    reports: [],
+    corridorHealthIndex: 100,
+    activeClusters: 0,
+    totalReports: 0,
+    activeTab: "report",
+    currentReport: null,
+    selectedLat: CARTAGO_CENTER.lat,
+    selectedLng: CARTAGO_CENTER.lng,
+    locationSource: "Cartago centro (respaldo)",
+    photoFile: null,
+    audioBlob: null,
+    audioUrl: null,
+    mediaRecorder: null,
+    mediaStream: null,
+    audioChunks: [],
+    audioSeconds: 0,
+    audioTimerId: null,
+    isPickingOnMap: false,
+    pickerMarker: null,
+    corridorsGeoJSON: null,
+    corridorsLayer: null,
+    markersLayer: null,
+    map: null,
+    isSpeaking: false,
+    toastTimerId: null
+  };
+
+  // DOM helpers
+  const $ = (id) => document.getElementById(id);
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function showToast(message) {
+    const toast = $("toast");
+    toast.textContent = message;
+    toast.classList.remove("hidden");
+    clearTimeout(state.toastTimerId);
+    state.toastTimerId = setTimeout(() => {
+      toast.classList.add("hidden");
+    }, 3200);
+  }
+
+  function formatDate(iso) {
+    if (!iso) return "";
+    try {
+      return new Intl.DateTimeFormat("es-CO", {
+        dateStyle: "short",
+        timeStyle: "short"
+      }).format(new Date(iso));
+    } catch {
+      return iso;
+    }
+  }
+
+  function buildMailtoHref(report) {
+    const email = report.authority?.email || "";
+    const cat = CATEGORY_META[report.category]?.label || report.category;
+    const corridor = report.nearestCorridor?.name || "Cartago";
+    const subject = `[Ojo del Yaguarundí] Reporte ${cat} (${report.severity}) - ${corridor}`;
+    const bodyLines = [
+      report.formalDraft || report.summary || "",
+      "",
+      "--- Detalles del reporte ciudadano ---",
+      `ID: ${report.id}`,
+      `Categoría: ${cat} | Severidad: ${report.severity}`,
+      `Coordenadas: ${report.lat}, ${report.lng}`,
+      `Corredor más cercano: ${corridor} (${report.nearestCorridor?.distanceMeters ?? "-"} m)`,
+      `Cluster detectado (<400m): ${report.clusterDetected ? "Sí" : "No"}`
+    ];
+    return `mailto:${email.trim()}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyLines.join("\n"))}`;
+  }
+
+  // ============ HEALTH BAR ============
+  function renderHealthBar() {
+    const score = Math.max(0, Math.min(100, Number(state.corridorHealthIndex) || 0));
+    const activeCount = state.reports.filter((r) => r.status !== "Atendido").length;
+
+    $("healthScore").textContent = String(score);
+    $("activeReportsCount").textContent = String(activeCount);
+    $("totalReportsCount").textContent = String(state.totalReports || state.reports.length);
+    $("activeClustersCount").textContent = String(state.activeClusters);
+
+    const clusterPill = $("clusterPill");
+    clusterPill.classList.toggle("has-clusters", state.activeClusters > 0);
+
+    const ring = $("healthRingFill");
+    const offset = RING_CIRCUMFERENCE * (1 - score / 100);
+    ring.style.strokeDasharray = String(RING_CIRCUMFERENCE.toFixed(2));
+    ring.style.strokeDashoffset = String(offset.toFixed(2));
+
+    let label = "Salud óptima";
+    let strokeColor = "#34d399";
+    if (score < 55) {
+      label = "Estado crítico";
+      strokeColor = "#f87171";
+    } else if (score < 80) {
+      label = "En alerta";
+      strokeColor = "#fbbf24";
+    }
+    ring.style.stroke = strokeColor;
+    $("healthLabel").textContent = label;
+  }
+
+  // ============ NAVIGATION ============
+  function switchTab(tab) {
+    state.activeTab = tab;
+    const isDesktop = window.matchMedia("(min-width: 1024px)").matches;
+
+    document.querySelectorAll(".mobile-nav-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.tab === tab);
+    });
+
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      const activeDesktopTab = tab === "authorities" ? "authorities" : "report";
+      btn.classList.toggle("active", btn.dataset.tab === activeDesktopTab);
+    });
+
+    const workspaceGrid = $("workspaceGrid");
+    const tabReport = $("tab-report");
+    const tabMap = $("tab-map");
+    const tabAuthorities = $("tab-authorities");
+
+    tabReport.classList.toggle("active-mobile", tab === "report");
+    tabMap.classList.toggle("active-mobile", tab === "map");
+    tabAuthorities.classList.toggle("active-mobile", tab === "authorities");
+
+    if (isDesktop) {
+      const showAuth = tab === "authorities";
+      workspaceGrid.classList.toggle("hidden-desktop", showAuth);
+      tabAuthorities.classList.toggle("hidden-desktop", !showAuth);
+    } else {
+      workspaceGrid.classList.remove("hidden-desktop");
+      tabAuthorities.classList.remove("hidden-desktop");
+    }
+
+    if ((tab === "map" || isDesktop) && state.map) {
+      setTimeout(() => state.map.invalidateSize(), 120);
+    }
+  }
+
+  // ============ GEOLOCATION ============
+  function updateCoords(lat, lng, sourceLabel, isGpsSuccess = false) {
+    const numLat = Number(lat);
+    const numLng = Number(lng);
+    if (!Number.isFinite(numLat) || !Number.isFinite(numLng)) return;
+
+    state.selectedLat = Number(numLat.toFixed(6));
+    state.selectedLng = Number(numLng.toFixed(6));
+    state.locationSource = sourceLabel;
+
+    $("latInput").value = String(state.selectedLat);
+    $("lngInput").value = String(state.selectedLng);
+    $("coordsDisplay").textContent = `${state.selectedLat.toFixed(5)}, ${state.selectedLng.toFixed(5)}`;
+    $("locationSourceHint").textContent = sourceLabel;
+
+    const badge = $("gpsStatusBadge");
+    badge.textContent = isGpsSuccess ? "GPS activo" : sourceLabel.includes("mapa") ? "Pin en mapa" : "Respaldo Cartago";
+    badge.classList.toggle("fallback", !isGpsSuccess && !sourceLabel.includes("mapa"));
+  }
+
+  function requestGeolocation(silent = false) {
+    const badge = $("gpsStatusBadge");
+    if (!navigator.geolocation) {
+      updateCoords(CARTAGO_CENTER.lat, CARTAGO_CENTER.lng, "Cartago centro (sin GPS)", false);
+      if (!silent) showToast("Tu navegador no soporta GPS; usando Cartago centro.");
+      return;
+    }
+
+    badge.textContent = "Buscando GPS…";
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        updateCoords(pos.coords.latitude, pos.coords.longitude, "Capturado por GPS del dispositivo", true);
+        if (!silent) showToast("Ubicación GPS actualizada.");
+        if (state.map && !state.isPickingOnMap) {
+          state.map.setView([state.selectedLat, state.selectedLng], 15);
+        }
+      },
+      () => {
+        updateCoords(CARTAGO_CENTER.lat, CARTAGO_CENTER.lng, "Cartago centro (respaldo GPS)", false);
+        if (!silent) showToast("No se obtuvo permiso GPS; usando coordenadas de Cartago.");
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
+    );
+  }
+
+  // ============ PHOTO CAPTURE ============
+  function setupPhotoInput() {
+    const input = $("photoInput");
+    const previewWrap = $("photoPreviewWrap");
+    const previewImg = $("photoPreviewImg");
+    const fileName = $("photoFileName");
+
+    input.addEventListener("change", () => {
+      const file = input.files?.[0] || null;
+      if (!file) {
+        clearPhoto();
+        return;
+      }
+      state.photoFile = file;
+      fileName.textContent = file.name;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        previewImg.src = e.target.result;
+        previewWrap.classList.remove("hidden");
+      };
+      reader.readAsDataURL(file);
+    });
+
+    $("clearPhotoBtn").addEventListener("click", clearPhoto);
+  }
+
+  function clearPhoto() {
+    state.photoFile = null;
+    $("photoInput").value = "";
+    $("photoPreviewImg").removeAttribute("src");
+    $("photoPreviewWrap").classList.add("hidden");
+  }
+
+  // ============ AUDIO RECORDER (15-30s) ============
+  function formatSeconds(sec) {
+    const s = Math.max(0, Math.min(MAX_AUDIO_SECONDS, sec));
+    return `00:${String(s).padStart(2, "0")} / 00:${String(MAX_AUDIO_SECONDS).padStart(2, "0")}`;
+  }
+
+  function stopMediaTracks() {
+    if (state.mediaStream) {
+      state.mediaStream.getTracks().forEach((t) => t.stop());
+      state.mediaStream = null;
+    }
+  }
+
+  async function toggleAudioRecording() {
+    const btn = $("recordAudioBtn");
+    if (state.mediaRecorder && state.mediaRecorder.state === "recording") {
+      state.mediaRecorder.stop();
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      showToast("Grabación de audio no soportada en este navegador.");
+      return;
+    }
+
+    try {
+      clearAudio();
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      state.mediaStream = stream;
+      state.audioChunks = [];
+      state.audioSeconds = 0;
+
+      let options = {};
+      if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) {
+        options = { mimeType: "audio/webm;codecs=opus" };
+      } else if (MediaRecorder.isTypeSupported("audio/webm")) {
+        options = { mimeType: "audio/webm" };
+      } else if (MediaRecorder.isTypeSupported("audio/mp4")) {
+        options = { mimeType: "audio/mp4" };
+      }
+
+      const recorder = new MediaRecorder(stream, options);
+      state.mediaRecorder = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          state.audioChunks.push(ev.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        clearInterval(state.audioTimerId);
+        state.audioTimerId = null;
+        btn.classList.remove("recording");
+        $("audioBtnTitle").textContent = "Grabar audio";
+        $("audioStatusText").textContent = "Audio listo para enviar";
+
+        if (state.audioChunks.length > 0) {
+          const mimeType = recorder.mimeType || "audio/webm";
+          state.audioBlob = new Blob(state.audioChunks, { type: mimeType });
+          state.audioUrl = URL.createObjectURL(state.audioBlob);
+          $("audioPreviewPlayer").src = state.audioUrl;
+          $("audioPreviewWrap").classList.remove("hidden");
+        }
+        stopMediaTracks();
+      };
+
+      recorder.start();
+      btn.classList.add("recording");
+      $("audioBtnTitle").textContent = "Detener grabación";
+      $("audioStatusText").textContent = "Grabando reporte de voz…";
+      $("audioTimer").textContent = formatSeconds(0);
+
+      state.audioTimerId = setInterval(() => {
+        state.audioSeconds += 1;
+        $("audioTimer").textContent = formatSeconds(state.audioSeconds);
+        if (state.audioSeconds >= MAX_AUDIO_SECONDS && recorder.state === "recording") {
+          recorder.stop();
+          showToast("Se alcanzó el límite de 30 segundos.");
+        }
+      }, 1000);
+    } catch {
+      stopMediaTracks();
+      showToast("No se pudo acceder al micrófono. Verifica los permisos.");
+    }
+  }
+
+  function clearAudio() {
+    clearInterval(state.audioTimerId);
+    state.audioTimerId = null;
+    if (state.audioUrl) {
+      URL.revokeObjectURL(state.audioUrl);
+      state.audioUrl = null;
+    }
+    state.audioBlob = null;
+    state.audioChunks = [];
+    state.audioSeconds = 0;
+    $("audioPreviewPlayer").removeAttribute("src");
+    $("audioPreviewWrap").classList.add("hidden");
+    $("audioTimer").textContent = formatSeconds(0);
+    $("audioStatusText").textContent = "Máx. 30 segundos";
+    $("audioBtnTitle").textContent = "Grabar audio";
+    $("recordAudioBtn").classList.remove("recording");
+  }
+
+  // ============ SPEECH SYNTHESIS ============
+  function stopSpeaking() {
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    state.isSpeaking = false;
+    const btn = $("speakProtocolBtn");
+    if (btn) {
+      btn.classList.remove("speaking");
+      $("speakProtocolLabel").textContent = "Escuchar protocolo";
+    }
+  }
+
+  function speakText(text) {
+    if (!("speechSynthesis" in window)) {
+      showToast("Tu navegador no soporta lectura por voz.");
+      return;
+    }
+
+    if (state.isSpeaking) {
+      stopSpeaking();
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voices = window.speechSynthesis.getVoices();
+    const preferred =
+      voices.find((v) => v.lang.toLowerCase() === "es-co") ||
+      voices.find((v) => v.lang.toLowerCase() === "es-es") ||
+      voices.find((v) => v.lang.toLowerCase().startsWith("es"));
+
+    if (preferred) {
+      utterance.voice = preferred;
+      utterance.lang = preferred.lang;
+    } else {
+      utterance.lang = "es-CO";
+    }
+    utterance.rate = 1.0;
+
+    utterance.onstart = () => {
+      state.isSpeaking = true;
+      $("speakProtocolBtn").classList.add("speaking");
+      $("speakProtocolLabel").textContent = "Detener voz";
+    };
+    utterance.onend = stopSpeaking;
+    utterance.onerror = stopSpeaking;
+
+    window.speechSynthesis.speak(utterance);
+  }
+
+  // ============ WOW RESULT CARD ============
+  function renderResultCard(report, scrollToCard = true) {
+    stopSpeaking();
+    state.currentReport = report;
+
+    const catMeta = CATEGORY_META[report.category] || { label: report.category, icon: "🌿" };
+    const sevMeta = SEVERITY_META[report.severity] || { label: report.severity };
+
+    const catBadge = $("resultCategoryBadge");
+    catBadge.className = `badge badge-cat-${report.category}`;
+    catBadge.textContent = `${catMeta.icon} ${catMeta.label}`;
+
+    const sevBadge = $("resultSeverityBadge");
+    sevBadge.className = `badge badge-sev-${report.severity}`;
+    sevBadge.textContent = `Severidad ${sevMeta.label}`;
+
+    $("resultClusterAlert").classList.toggle("hidden", !report.clusterDetected);
+    $("resultTitle").textContent = report.title || "Reporte ambiental";
+    $("resultSummary").textContent = report.summary || "";
+
+    $("resultCorridorName").textContent = report.nearestCorridor?.name || "Corredor Cartago";
+    $("resultCorridorDist").textContent = String(report.nearestCorridor?.distanceMeters ?? "-");
+
+    $("resultSafetyProtocol").textContent = report.safetyProtocol || "Mantén distancia segura del punto reportado.";
+    $("resultAuthorityName").textContent = report.authority?.name || "Autoridad ambiental Cartago";
+    $("resultAuthorityPhone").textContent = report.authority?.phone || "";
+    $("resultFormalDraft").textContent = report.formalDraft || "";
+
+    $("radicarMailtoBtn").href = buildMailtoHref(report);
+    const pqrBtn = $("radicarPqrBtn");
+    if (report.authority?.pqrUrl) {
+      pqrBtn.href = report.authority.pqrUrl;
+      pqrBtn.classList.remove("hidden");
+    } else {
+      pqrBtn.classList.add("hidden");
+    }
+
+    const card = $("resultCard");
+    card.classList.remove("hidden");
+    if (scrollToCard) {
+      card.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  // ============ SUBMIT REPORT ============
+  function setupFormSubmit() {
+    const form = $("reportForm");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = $("formError");
+      errBox.classList.add("hidden");
+
+      const note = $("noteInput").value.trim();
+      if (!state.photoFile && !state.audioBlob && !note) {
+        errBox.textContent = "Adjunta una foto, graba un audio o escribe una nota corta para analizar el reporte.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      if (state.mediaRecorder && state.mediaRecorder.state === "recording") {
+        state.mediaRecorder.stop();
+        await new Promise((r) => setTimeout(r, 250));
+      }
+
+      const formData = new FormData();
+      if (state.photoFile) {
+        formData.append("photo", state.photoFile, state.photoFile.name);
+      }
+      if (state.audioBlob) {
+        const ext = state.audioBlob.type.includes("mp4") ? "m4a" : "webm";
+        formData.append("audio", state.audioBlob, `reporte-voz.${ext}`);
+      }
+      formData.append("lat", String(state.selectedLat));
+      formData.append("lng", String(state.selectedLng));
+      formData.append("note", note);
+
+      const submitBtn = $("submitReportBtn");
+      submitBtn.disabled = true;
+      $("submitSpinner").classList.remove("hidden");
+      $("submitBtnText").textContent = "Analizando evidencia con IA…";
+
+      try {
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          body: formData
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Error al procesar el reporte.");
+        }
+
+        state.reports = [data, ...state.reports.filter((r) => r.id !== data.id)];
+        state.totalReports = state.reports.length;
+        state.corridorHealthIndex = data.corridorHealthIndex ?? state.corridorHealthIndex;
+        state.activeClusters = state.reports.filter((r) => r.clusterDetected && r.status !== "Atendido").length;
+
+        renderHealthBar();
+        renderMapMarkers();
+        populateAuthorityFilter();
+        renderAuthoritiesList();
+        renderResultCard(data, true);
+
+        if (state.map) {
+          state.map.setView([data.lat, data.lng], 15);
+        }
+
+        // Limpiar formulario para el siguiente reporte
+        $("noteInput").value = "";
+        clearPhoto();
+        clearAudio();
+        showToast("Reporte analizado y registrado en el mapa.");
+      } catch (err) {
+        errBox.textContent = err.message || "No se pudo enviar el reporte. Verifica la conexión con el servidor.";
+        errBox.classList.remove("hidden");
+      } finally {
+        submitBtn.disabled = false;
+        $("submitSpinner").classList.add("hidden");
+        $("submitBtnText").textContent = "Analizar y enviar reporte";
+      }
+    });
+  }
+
+  // ============ LEAFLET LIVE MAP ============
+  function initMap() {
+    if (typeof L === "undefined") {
+      console.error("Leaflet no cargó desde el CDN.");
+      return;
+    }
+
+    const map = L.map("map", {
+      center: [CARTAGO_CENTER.lat, CARTAGO_CENTER.lng],
+      zoom: 13,
+      zoomControl: true
+    });
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
+      maxZoom: 19
+    }).addTo(map);
+
+    state.map = map;
+    state.markersLayer = L.layerGroup().addTo(map);
+
+    map.on("click", (ev) => {
+      if (!state.isPickingOnMap) return;
+      setPickerPosition(ev.latlng.lat, ev.latlng.lng);
+    });
+
+    $("centerCartagoBtn").addEventListener("click", () => {
+      map.setView([CARTAGO_CENTER.lat, CARTAGO_CENTER.lng], 13);
+    });
+
+    $("corridorsToggle").addEventListener("change", (ev) => {
+      toggleCorridorsLayer(ev.target.checked);
+    });
+
+    // Cargar corredores si el toggle inicia activo
+    if ($("corridorsToggle").checked) {
+      toggleCorridorsLayer(true);
+    }
+  }
+
+  function createReportIcon(report) {
+    const meta = CATEGORY_META[report.category] || { icon: "📍", color: "#15803d" };
+    const isUrgent = report.severity === "alta" || report.severity === "critica" || report.clusterDetected;
+    const isDone = report.status === "Atendido";
+
+    return L.divIcon({
+      className: "custom-pin-wrapper",
+      html: `<div class="custom-pin ${isUrgent && !isDone ? "pin-urgent" : ""} ${isDone ? "pin-done" : ""}" style="background:${meta.color}"><span>${meta.icon}</span></div>`,
+      iconSize: [28, 28],
+      iconAnchor: [14, 28],
+      popupAnchor: [0, -26]
+    });
+  }
+
+  function renderMapMarkers() {
+    if (!state.markersLayer) return;
+    state.markersLayer.clearLayers();
+
+    for (const report of state.reports) {
+      if (!Number.isFinite(Number(report.lat)) || !Number.isFinite(Number(report.lng))) continue;
+
+      const cat = CATEGORY_META[report.category] || { label: report.category, icon: "🌿" };
+      const sev = SEVERITY_META[report.severity] || { label: report.severity };
+      const mailto = buildMailtoHref(report);
+      const statusClass = report.status === "En verificación" ? "En" : report.status;
+
+      const popupHtml = `
+        <div class="popup-card">
+          <div class="popup-badges">
+            <span class="badge badge-cat-${escapeHtml(report.category)}">${cat.icon} ${escapeHtml(cat.label)}</span>
+            <span class="badge badge-sev-${escapeHtml(report.severity)}">${escapeHtml(sev.label)}</span>
+            <span class="badge badge-status-${escapeHtml(statusClass)}">${escapeHtml(report.status)}</span>
+          </div>
+          <h4>${escapeHtml(report.title)}</h4>
+          <p>${escapeHtml(report.summary)}</p>
+          <div class="popup-meta">
+            🌿 ${escapeHtml(report.nearestCorridor?.name || "Cartago")} (${escapeHtml(report.nearestCorridor?.distanceMeters ?? "-")} m)
+            ${report.clusterDetected ? " · ⚠️ Cluster &lt;400m" : ""}
+          </div>
+          <div class="popup-actions">
+            <a href="${mailto}" class="popup-btn popup-btn-primary">✉️ Radicar</a>
+            <button type="button" class="popup-btn popup-btn-light" data-open-report="${escapeHtml(report.id)}">Ver detalle</button>
+          </div>
+        </div>
+      `;
+
+      const marker = L.marker([report.lat, report.lng], {
+        icon: createReportIcon(report)
+      }).bindPopup(popupHtml);
+
+      marker.on("popupopen", () => {
+        const detailBtn = document.querySelector(`[data-open-report="${CSS.escape(report.id)}"]`);
+        if (detailBtn) {
+          detailBtn.addEventListener("click", () => {
+            renderResultCard(report, true);
+            if (!window.matchMedia("(min-width: 1024px)").matches) {
+              switchTab("report");
+            }
+          });
+        }
+      });
+
+      marker.addTo(state.markersLayer);
+    }
+  }
+
+  async function toggleCorridorsLayer(show) {
+    if (!state.map) return;
+
+    if (!show) {
+      if (state.corridorsLayer && state.map.hasLayer(state.corridorsLayer)) {
+        state.map.removeLayer(state.corridorsLayer);
+      }
+      return;
+    }
+
+    try {
+      if (!state.corridorsGeoJSON) {
+        const res = await fetch("/api/corridors");
+        if (!res.ok) throw new Error("No se pudieron cargar los corredores.");
+        state.corridorsGeoJSON = await res.json();
+      }
+
+      if (!state.corridorsLayer) {
+        state.corridorsLayer = L.geoJSON(state.corridorsGeoJSON, {
+          style: (feature) => {
+            const type = feature.properties?.type;
+            const color = CORRIDOR_COLORS[type] || "#15803d";
+            return {
+              color,
+              weight: 5,
+              opacity: 0.85,
+              dashArray: type === "bosque_seco" ? "8 6" : null
+            };
+          },
+          onEachFeature: (feature, layer) => {
+            const name = feature.properties?.name || "Corredor ecológico";
+            const type = (feature.properties?.type || "").replace(/_/g, " ");
+            layer.bindTooltip(`<strong>🌿 ${escapeHtml(name)}</strong><br/>Tipo: ${escapeHtml(type)}`, {
+              sticky: true
+            });
+          }
+        });
+      }
+
+      if (!state.map.hasLayer(state.corridorsLayer)) {
+        state.corridorsLayer.addTo(state.map);
+      }
+    } catch {
+      $("corridorsToggle").checked = false;
+      showToast("Error al cargar los Corredores del Yaguarundí.");
+    }
+  }
+
+  // ============ MAP PIN PICKER ============
+  function startMapPinPicker() {
+    if (!state.map) return;
+    state.isPickingOnMap = true;
+    $("mapPickerBanner").classList.remove("hidden");
+
+    if (!window.matchMedia("(min-width: 1024px)").matches) {
+      switchTab("map");
+    }
+
+    setTimeout(() => {
+      state.map.invalidateSize();
+      setPickerPosition(state.selectedLat, state.selectedLng);
+      state.map.setView([state.selectedLat, state.selectedLng], 15);
+    }, 120);
+  }
+
+  function setPickerPosition(lat, lng) {
+    if (!state.map) return;
+    if (!state.pickerMarker) {
+      state.pickerMarker = L.marker([lat, lng], { draggable: true }).addTo(state.map);
+      state.pickerMarker.on("dragend", () => {
+        const pos = state.pickerMarker.getLatLng();
+        updateCoords(pos.lat, pos.lng, "Ajustado manualmente en el mapa", false);
+      });
+    } else {
+      state.pickerMarker.setLatLng([lat, lng]);
+    }
+    updateCoords(lat, lng, "Ajustado manualmente en el mapa", false);
+  }
+
+  function stopMapPinPicker(confirmed) {
+    state.isPickingOnMap = false;
+    $("mapPickerBanner").classList.add("hidden");
+    if (state.pickerMarker && state.map) {
+      state.map.removeLayer(state.pickerMarker);
+      state.pickerMarker = null;
+    }
+    if (confirmed) {
+      showToast(`Ubicación fijada: ${state.selectedLat.toFixed(4)}, ${state.selectedLng.toFixed(4)}`);
+      if (!window.matchMedia("(min-width: 1024px)").matches) {
+        switchTab("report");
+      }
+    }
+  }
+
+  // ============ AUTHORITIES VIEW ============
+  function populateAuthorityFilter() {
+    const select = $("filterAuthority");
+    const current = select.value;
+    const names = [...new Set(state.reports.map((r) => r.authority?.name).filter(Boolean))].sort();
+
+    select.innerHTML = `<option value="all">Todas las entidades</option>`;
+    for (const name of names) {
+      const opt = document.createElement("option");
+      opt.value = name;
+      opt.textContent = name;
+      select.appendChild(opt);
+    }
+
+    if (names.includes(current)) {
+      select.value = current;
+    }
+  }
+
+  function renderAuthoritiesList() {
+    const statusFilter = $("filterStatus").value;
+    const authFilter = $("filterAuthority").value;
+    const catFilter = $("filterCategory").value;
+
+    const filtered = state.reports.filter((r) => {
+      if (statusFilter !== "all" && r.status !== statusFilter) return false;
+      if (authFilter !== "all" && (r.authority?.name || "") !== authFilter) return false;
+      if (catFilter !== "all" && r.category !== catFilter) return false;
+      return true;
+    });
+
+    $("authoritiesCount").textContent = `Mostrando ${filtered.length} de ${state.reports.length} reportes`;
+
+    const container = $("reportsList");
+    if (filtered.length === 0) {
+      container.innerHTML = `<div class="empty-state">No hay reportes que coincidan con los filtros seleccionados.</div>`;
+      return;
+    }
+
+    container.innerHTML = filtered
+      .map((r) => {
+        const cat = CATEGORY_META[r.category] || { label: r.category, icon: "🌿" };
+        const sev = SEVERITY_META[r.severity] || { label: r.severity };
+        const mailto = buildMailtoHref(r);
+        const statuses = ["Recibido", "En verificación", "Atendido"];
+
+        return `
+          <article class="report-item-card">
+            <div class="report-item-top">
+              <div class="report-item-badges">
+                <span class="badge badge-cat-${escapeHtml(r.category)}">${cat.icon} ${escapeHtml(cat.label)}</span>
+                <span class="badge badge-sev-${escapeHtml(r.severity)}">${escapeHtml(sev.label)}</span>
+                ${r.clusterDetected ? `<span class="badge badge-sev-critica">⚠️ Cluster &lt;400m</span>` : ""}
+              </div>
+              <span class="report-date">${escapeHtml(formatDate(r.createdAt))}</span>
+            </div>
+
+            <h3>${escapeHtml(r.title)}</h3>
+            <p class="report-item-summary">${escapeHtml(r.summary)}</p>
+
+            <div class="report-item-meta">
+              <span><strong>🌿 Corredor:</strong> ${escapeHtml(r.nearestCorridor?.name || "-")} (${escapeHtml(r.nearestCorridor?.distanceMeters ?? "-")} m)</span>
+              <span><strong>🏛️ Entidad:</strong> ${escapeHtml(r.authority?.name || "-")}</span>
+              <span><strong>📍 Coord:</strong> ${Number(r.lat).toFixed(4)}, ${Number(r.lng).toFixed(4)}</span>
+            </div>
+
+            <div class="report-item-footer">
+              <div class="status-updater">
+                <label for="status-${escapeHtml(r.id)}">Estado:</label>
+                <select id="status-${escapeHtml(r.id)}" class="status-select" data-report-id="${escapeHtml(r.id)}">
+                  ${statuses
+                    .map(
+                      (s) =>
+                        `<option value="${escapeHtml(s)}" ${r.status === s ? "selected" : ""}>${escapeHtml(s)}</option>`
+                    )
+                    .join("")}
+                </select>
+              </div>
+
+              <div class="report-item-actions">
+                <button type="button" class="btn-ghost-sm" data-focus-id="${escapeHtml(r.id)}">📍 Mapa</button>
+                <a href="${mailto}" class="btn-outline-sm">✉️ Radicar</a>
+                ${
+                  r.authority?.pqrUrl
+                    ? `<a href="${escapeHtml(r.authority.pqrUrl)}" target="_blank" rel="noopener noreferrer" class="btn-ghost-sm">🌐 PQR</a>`
+                    : ""
+                }
+              </div>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+
+    container.querySelectorAll(".status-select").forEach((sel) => {
+      sel.addEventListener("change", () => updateReportStatus(sel.dataset.reportId, sel.value, sel));
+    });
+
+    container.querySelectorAll("[data-focus-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const rep = state.reports.find((item) => item.id === btn.dataset.focusId);
+        if (!rep) return;
+        switchTab("map");
+        if (state.map) {
+          setTimeout(() => {
+            state.map.invalidateSize();
+            state.map.setView([rep.lat, rep.lng], 16);
+          }, 150);
+        }
+      });
+    });
+  }
+
+  async function updateReportStatus(reportId, newStatus, selectEl) {
+    selectEl.disabled = true;
+    try {
+      const res = await fetch(`/api/reports/${encodeURIComponent(reportId)}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudo actualizar el estado.");
+
+      const idx = state.reports.findIndex((r) => r.id === reportId);
+      if (idx !== -1) {
+        state.reports[idx] = data.report;
+      }
+      state.corridorHealthIndex = data.corridorHealthIndex;
+      state.activeClusters = state.reports.filter((r) => r.clusterDetected && r.status !== "Atendido").length;
+
+      renderHealthBar();
+      renderMapMarkers();
+      renderAuthoritiesList();
+      showToast(`Estado actualizado a "${newStatus}".`);
+    } catch (err) {
+      showToast(err.message || "Error al cambiar el estado.");
+      renderAuthoritiesList();
+    } finally {
+      selectEl.disabled = false;
+    }
+  }
+
+  // ============ LOAD INITIAL DATA ============
+  async function loadReports() {
+    try {
+      const res = await fetch("/api/reports");
+      if (!res.ok) throw new Error("Error cargando reportes");
+      const data = await res.json();
+
+      state.reports = Array.isArray(data.reports) ? data.reports : [];
+      state.corridorHealthIndex = data.corridorHealthIndex ?? 100;
+      state.activeClusters = data.activeClusters ?? 0;
+      state.totalReports = data.totalReports ?? state.reports.length;
+
+      renderHealthBar();
+      renderMapMarkers();
+      populateAuthorityFilter();
+      renderAuthoritiesList();
+    } catch {
+      $("healthLabel").textContent = "Sin conexión";
+      showToast("No se pudo conectar con /api/reports.");
+    }
+  }
+
+  // ============ WIRE EVENTS ============
+  function init() {
+    // Tabs (mobile + desktop)
+    document.querySelectorAll("[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+    window.addEventListener("resize", () => switchTab(state.activeTab));
+
+    // Quick preset chips
+    document.querySelectorAll(".chip[data-preset]").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        $("noteInput").value = chip.dataset.preset;
+        $("noteInput").focus();
+      });
+    });
+
+    // Audio & photo
+    setupPhotoInput();
+    $("recordAudioBtn").addEventListener("click", toggleAudioRecording);
+    $("clearAudioBtn").addEventListener("click", clearAudio);
+
+    // Location & picker
+    $("retryGpsBtn").addEventListener("click", () => requestGeolocation(false));
+    $("pickOnMapBtn").addEventListener("click", startMapPinPicker);
+    $("confirmPinBtn").addEventListener("click", () => stopMapPinPicker(true));
+    $("cancelPinBtn").addEventListener("click", () => stopMapPinPicker(false));
+
+    // Result card controls
+    $("closeResultBtn").addEventListener("click", () => {
+      stopSpeaking();
+      $("resultCard").classList.add("hidden");
+    });
+
+    $("speakProtocolBtn").addEventListener("click", () => {
+      const text = state.currentReport?.safetyProtocol || $("resultSafetyProtocol").textContent;
+      if (text) speakText(text);
+    });
+
+    $("copyDraftBtn").addEventListener("click", async () => {
+      const text = $("resultFormalDraft").textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("Borrador copiado al portapapeles.");
+      } catch {
+        showToast("No se pudo copiar automáticamente.");
+      }
+    });
+
+    $("focusResultOnMapBtn").addEventListener("click", () => {
+      if (!state.currentReport || !state.map) return;
+      switchTab("map");
+      setTimeout(() => {
+        state.map.invalidateSize();
+        state.map.setView([state.currentReport.lat, state.currentReport.lng], 16);
+      }, 150);
+    });
+
+    // Authorities filters
+    $("filterStatus").addEventListener("change", renderAuthoritiesList);
+    $("filterAuthority").addEventListener("change", renderAuthoritiesList);
+    $("filterCategory").addEventListener("change", renderAuthoritiesList);
+
+    // Preload speech voices if supported
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.getVoices();
+    }
+
+    setupFormSubmit();
+    initMap();
+    switchTab("report");
+    requestGeolocation(true);
+    loadReports();
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();
