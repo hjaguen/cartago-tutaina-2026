@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import nodemailer from "nodemailer";
 import { ImapFlow } from "imapflow";
 
@@ -12,7 +14,7 @@ export function isEmailConfigured() {
   );
 }
 
-export async function sendOfficialReportEmail(report, overrideRecipient) {
+export async function sendOfficialReportEmail(report, overrideRecipient, uploadsDir) {
   const recipient =
     overrideRecipient ||
     process.env.DEMO_AUTHORITY_EMAIL ||
@@ -48,12 +50,29 @@ Por favor responda a este correo manteniendo [${report.caseCode}] en el asunto p
     }
   });
 
+  const attachments = [];
+  if (uploadsDir) {
+    if (report.photoUrl) {
+      const photoPath = path.join(uploadsDir, path.basename(report.photoUrl));
+      if (fs.existsSync(photoPath)) {
+        attachments.push({ filename: path.basename(photoPath), path: photoPath });
+      }
+    }
+    if (report.audioUrl) {
+      const audioPath = path.join(uploadsDir, path.basename(report.audioUrl));
+      if (fs.existsSync(audioPath)) {
+        attachments.push({ filename: path.basename(audioPath), path: audioPath });
+      }
+    }
+  }
+
   const info = await transporter.sendMail({
     from: `"Ojo del Yaguarundí Cartago" <${process.env.SMTP_USER}>`,
     to: recipient,
     replyTo: process.env.SMTP_USER,
     subject,
-    text: textBody
+    text: textBody,
+    attachments
   });
 
   return {

@@ -113,17 +113,19 @@ Responde EXCLUSIVAMENTE un JSON válido con esta estructura exacta:
   ];
 
   if (photoFile) {
+    const cleanPhotoMime = (photoFile.mimetype || "image/jpeg").split(";")[0].trim();
     parts.push({
       inlineData: {
-        mimeType: photoFile.mimetype || "image/jpeg",
+        mimeType: cleanPhotoMime,
         data: photoFile.buffer.toString("base64")
       }
     });
   }
   if (audioFile) {
+    const cleanAudioMime = (audioFile.mimetype || "audio/webm").split(";")[0].trim();
     parts.push({
       inlineData: {
-        mimeType: audioFile.mimetype || "audio/webm",
+        mimeType: cleanAudioMime,
         data: audioFile.buffer.toString("base64")
       }
     });
@@ -327,10 +329,24 @@ export function createApp({
             "image/gif": ".gif",
             "image/jpeg": ".jpg"
           };
-          const ext = extMap[photoFile.mimetype] || ".jpg";
+          const cleanMime = (photoFile.mimetype || "image/jpeg").split(";")[0].trim();
+          const ext = extMap[cleanMime] || ".jpg";
           const filename = `${reportId}${ext}`;
           fs.writeFileSync(path.join(uploadsDir, filename), photoFile.buffer);
           photoUrl = `uploads/${filename}`;
+        }
+
+        let audioUrl = null;
+        if (audioFile?.buffer?.length) {
+          const cleanAudioMime = (audioFile.mimetype || "audio/webm").split(";")[0].trim();
+          const audioExt = cleanAudioMime.includes("mp4") || cleanAudioMime.includes("m4a")
+            ? ".m4a"
+            : cleanAudioMime.includes("ogg")
+              ? ".ogg"
+              : ".webm";
+          const audioFilename = `${reportId}${audioExt}`;
+          fs.writeFileSync(path.join(uploadsDir, audioFilename), audioFile.buffer);
+          audioUrl = `uploads/${audioFilename}`;
         }
 
         const newReport = {
@@ -338,6 +354,7 @@ export function createApp({
           caseCode,
           ...aiResult,
           photoUrl,
+          audioUrl,
           nearestCorridor,
           ...clusterInfo,
           authority,
@@ -434,7 +451,7 @@ export function createApp({
       if (!report.caseCode) {
         report.caseCode = nextCaseCode(reports);
       }
-      const dispatch = await sendOfficialReportEmail(report, req.body?.to);
+      const dispatch = await sendOfficialReportEmail(report, req.body?.to, uploadsDir);
       report.timeline = report.timeline || [];
       report.timeline.push({
         timestamp: new Date().toISOString(),
