@@ -376,6 +376,21 @@ export function createApp({
         const updatedReports = [newReport, ...existingReports];
         saveReports(updatedReports);
 
+        if (isEmailConfigured() && req.body.autoFile !== "false") {
+          try {
+            const dispatch = await sendOfficialReportEmail(newReport, undefined, uploadsDir);
+            newReport.timeline.push({
+              timestamp: new Date().toISOString(),
+              type: "filed",
+              actor: "Correo Oficial",
+              message: `Radicado [${newReport.caseCode}] enviado automáticamente a ${dispatch.recipient}.`
+            });
+            saveReports(updatedReports);
+          } catch (mailErr) {
+            console.warn("Auto-file email failed:", mailErr.message);
+          }
+        }
+
         res.status(201).json({
           ...newReport,
           corridorHealthIndex: computeCorridorHealthIndex(updatedReports)
