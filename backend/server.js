@@ -569,10 +569,18 @@ if (!isTestRunner) {
   app.listen(PORT, () => {
     console.log(`Ojo del Yaguarundí backend corriendo en http://localhost:${PORT}`);
     if (isEmailConfigured()) {
-      console.log(`Trazabilidad email activa (${process.env.SMTP_USER}); polling IMAP cada 30s.`);
+      console.log(`Trazabilidad email activa (${process.env.SMTP_USER}); polling IMAP cada 10s.`);
+      let polling = false;
       setInterval(() => {
-        app.locals.pollReplies().catch((err) => console.warn("IMAP poll error:", err.message));
-      }, 30000);
+        if (polling) return;
+        polling = true;
+        app.locals
+          .pollReplies()
+          .catch((err) => console.warn("IMAP poll error:", err.message))
+          .finally(() => {
+            polling = false;
+          });
+      }, 10000);
     }
   });
 }
