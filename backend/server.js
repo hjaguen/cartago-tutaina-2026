@@ -337,7 +337,8 @@ export function createApp({
   return app;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+const isTestRunner = process.argv.some((a) => a.includes("test.mjs") || a === "--test");
+if (!isTestRunner) {
   const PORT = Number(process.env.PORT || 3000);
   const app = createApp();
   app.listen(PORT, () => {
