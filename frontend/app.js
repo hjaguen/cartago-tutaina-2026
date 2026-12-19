@@ -5,6 +5,8 @@
   const MAX_AUDIO_SECONDS = 30;
   const RING_CIRCUMFERENCE = 2 * Math.PI * 18; // r = 18
   const OFFLINE_QUEUE_KEY = "yaguarundi_offline_queue_v1";
+  const SEEN_REPLIES_KEY = "yaguarundi_seen_authority_replies_v1";
+  const POLL_INTERVAL_MS = 15000;
 
   const CATEGORY_SVGS = {
     fauna: `<svg viewBox="0 0 32 32" fill="none"><path d="M8.5 11.5C7.2 8 8.2 5.2 10.6 5.2c1.6 0 2.9 1.3 3.7 2.8a9 9 0 0 1 3.4 0c.8-1.5 2.1-2.8 3.7-2.8 2.4 0 3.4 2.8 2.1 6.3 1.5 1.8 2.2 4 2 6.4-.4 4.8-4.5 8.1-9.5 8.1s-9.1-3.3-9.5-8.1c-.2-2.4.5-4.6 2-6.4Z" fill="#F2A65A" stroke="#F5F4F1" stroke-width="1.3" stroke-linejoin="round"/><path d="M10.2 10.2c-.4-1.5-.1-2.6.7-2.6.7 0 1.4.8 1.9 1.7M21.8 10.2c.4-1.5.1-2.6-.7-2.6-.7 0-1.4.8-1.9 1.7" fill="#F5F4F1"/><circle cx="12.2" cy="15.8" r="2.1" fill="#153629"/><circle cx="19.8" cy="15.8" r="2.1" fill="#153629"/><circle cx="11.5" cy="15" r="0.75" fill="#F5F4F1"/><circle cx="19.1" cy="15" r="0.75" fill="#F5F4F1"/><ellipse cx="10.2" cy="18.6" rx="1.6" ry="0.9" fill="#F5F4F1" fill-opacity="0.7"/><ellipse cx="21.8" cy="18.6" rx="1.6" ry="0.9" fill="#F5F4F1" fill-opacity="0.7"/><path d="M14.6 18.6h2.8L16 20.3l-1.4-1.7Z" fill="#153629"/><path d="M14.4 21.4c.5.7 1.1.9 1.6.4.5.5 1.1.3 1.6-.4" stroke="#153629" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.2 17.5l2.8.3M6 19.8l2.8-.2M25.8 17.5l-2.8.3M26 19.8l-2.8-.2" stroke="#F5F4F1" stroke-width="1.2" stroke-linecap="round"/></svg>`,
@@ -67,7 +69,11 @@
     markersLayer: null,
     map: null,
     isSpeaking: false,
-    toastTimerId: null
+    toastTimerId: null,
+    seenReplyKeys: new Set(),
+    unreadReplyCount: 0,
+    pollTimerId: null,
+    lastReportsSignature: ""
   };
 
   // DOM helpers
@@ -139,14 +145,23 @@
     return null;
   }
 
-  function showToast(message) {
+  function showToast(message, options = {}) {
     const toast = $("toast");
     toast.textContent = message;
     toast.classList.remove("hidden");
+    toast.classList.toggle("toast-interactive", Boolean(options.onClick));
+    toast.onclick = options.onClick
+      ? () => {
+          toast.classList.add("hidden");
+          toast.onclick = null;
+          options.onClick();
+        }
+      : null;
     clearTimeout(state.toastTimerId);
     state.toastTimerId = setTimeout(() => {
       toast.classList.add("hidden");
-    }, 3200);
+      toast.onclick = null;
+    }, options.duration || 3200);
   }
 
   function formatDate(iso) {
@@ -273,6 +288,10 @@
 
     if ((tab === "map" || isDesktop) && state.map) {
       setTimeout(() => state.map.invalidateSize(), 120);
+    }
+
+    if (tab === "seguimiento") {
+      clearUnreadReplyBadge();
     }
   }
 
@@ -1405,7 +1424,7 @@
         const thumbMeta = getCategoryThumbnailMeta(r);
 
         return `
-          <article class="report-item-card">
+          <article class="report-item-card" data-report-card-id="${escapeHtml(r.id)}">
             <div class="report-item-top">
               <div class="report-item-badges">
                 ${r.caseCode ? `<span class="badge badge-case">${escapeHtml(r.caseCode)}</span>` : ""}
@@ -1502,6 +1521,9 @@
 
   async function fileOfficialEmail(reportId, triggerBtn) {
     if (!reportId) return;
+    if ("Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission().catch(() => {});
+    }
     const prevHtml = triggerBtn ? triggerBtn.innerHTML : "";
     if (triggerBtn) {
       triggerBtn.disabled = true;
@@ -1569,6 +1591,7 @@
           const updatedCurrent = state.reports.find((r) => r.id === state.currentReport.id);
           if (updatedCurrent) renderResultCard(updatedCurrent, false);
         }
+        processNewAuthorityReplies(state.reports, { seedOnly: false });
       }
 
       if (data.processed > 0) {
@@ -1617,28 +1640,161 @@
     }
   }
 
+  // ============ REAL-TIME AUTHORITY REPLY NOTIFICATIONS ============
+  function loadSeenReplyKeys() {
+    try {
+      const raw = localStorage.getItem(SEEN_REPLIES_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      state.seenReplyKeys = new Set(Array.isArray(arr) ? arr : []);
+    } catch {
+      state.seenReplyKeys = new Set();
+    }
+  }
+
+  function saveSeenReplyKeys() {
+    try {
+      const trimmed = [...state.seenReplyKeys].slice(-200);
+      localStorage.setItem(SEEN_REPLIES_KEY, JSON.stringify(trimmed));
+    } catch {
+      // ignorar si localStorage no está disponible
+    }
+  }
+
+  function renderUnreadReplyBadge() {
+    const count = state.unreadReplyCount;
+    const text = count > 9 ? "9+" : String(count);
+    [$("desktopSeguimientoBadge"), $("mobileSeguimientoBadge")].forEach((badge) => {
+      if (!badge) return;
+      badge.textContent = text;
+      badge.classList.toggle("hidden", count <= 0);
+    });
+  }
+
+  function clearUnreadReplyBadge() {
+    if (state.unreadReplyCount === 0) return;
+    state.unreadReplyCount = 0;
+    renderUnreadReplyBadge();
+  }
+
+  function openReportInSeguimiento(reportId) {
+    switchTab("seguimiento");
+    clearUnreadReplyBadge();
+    setTimeout(() => {
+      const card = document.querySelector(`[data-report-card-id="${CSS.escape(reportId)}"]`);
+      if (card) {
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        card.classList.add("highlight-case");
+        setTimeout(() => card.classList.remove("highlight-case"), 3500);
+      }
+    }, 120);
+  }
+
+  function processNewAuthorityReplies(reports, { seedOnly = false } = {}) {
+    let changedSeen = false;
+    const newReplies = [];
+
+    for (const r of reports || []) {
+      if (!Array.isArray(r.timeline)) continue;
+      for (const ev of r.timeline) {
+        if (ev.type !== "authority_reply") continue;
+        const key = `${r.id}:${ev.timestamp || ev.message}`;
+        if (!state.seenReplyKeys.has(key)) {
+          state.seenReplyKeys.add(key);
+          changedSeen = true;
+          if (!seedOnly) {
+            newReplies.push({ report: r, event: ev });
+          }
+        }
+      }
+    }
+
+    if (changedSeen) {
+      saveSeenReplyKeys();
+    }
+
+    if (seedOnly || newReplies.length === 0) return;
+
+    if (state.activeTab !== "seguimiento") {
+      state.unreadReplyCount += newReplies.length;
+      renderUnreadReplyBadge();
+    }
+
+    const latest = newReplies[newReplies.length - 1];
+    const code = latest.report.caseCode || latest.report.id;
+    const msgSnippet = String(latest.event.message || "Nueva actualización").slice(0, 95);
+
+    showToast(`📬 [${code}] Nueva respuesta de autoridad: ${msgSnippet}`, {
+      duration: 7000,
+      onClick: () => openReportInSeguimiento(latest.report.id)
+    });
+
+    if ("Notification" in window && Notification.permission === "granted") {
+      try {
+        const notif = new Notification(`[${code}] Nueva respuesta de autoridad`, {
+          body: latest.event.message || latest.report.title
+        });
+        notif.onclick = () => {
+          window.focus();
+          openReportInSeguimiento(latest.report.id);
+        };
+      } catch {
+        // ignorar restricciones de notificación en el entorno
+      }
+    }
+  }
+
+  function computeReportsSignature(reports) {
+    return (reports || [])
+      .map((r) => `${r.id}:${r.status}:${r.timeline?.length || 0}:${r.summary?.length || 0}`)
+      .join("|");
+  }
+
   // ============ LOAD INITIAL DATA ============
-  async function loadReports() {
+  async function loadReports({ silent = false, seedOnly = true } = {}) {
     try {
       const res = await fetch("api/reports");
       if (!res.ok) throw new Error("Error cargando reportes");
       const data = await res.json();
 
-      state.reports = Array.isArray(data.reports) ? data.reports : [];
+      const incoming = Array.isArray(data.reports) ? data.reports : [];
+      const sig = computeReportsSignature(incoming);
+      const hasChanges = sig !== state.lastReportsSignature;
+
+      state.reports = incoming;
+      state.lastReportsSignature = sig;
       state.corridorHealthIndex = data.corridorHealthIndex ?? 100;
       state.activeClusters = data.activeClusters ?? 0;
       state.totalReports = data.totalReports ?? state.reports.length;
       state.stats = data.stats || null;
 
-      renderHealthBar();
-      renderMapMarkers();
-      populateAuthorityFilter();
-      renderAuthoritiesStats();
-      renderAuthoritiesList();
+      if (hasChanges) {
+        renderHealthBar();
+        renderMapMarkers();
+        populateAuthorityFilter();
+        renderAuthoritiesStats();
+        renderAuthoritiesList();
+
+        if (state.currentReport) {
+          const updatedCurrent = state.reports.find((r) => r.id === state.currentReport.id);
+          if (updatedCurrent) renderResultCard(updatedCurrent, false);
+        }
+      }
+
+      processNewAuthorityReplies(state.reports, { seedOnly });
     } catch {
-      $("healthLabel").textContent = "Sin conexión";
-      showToast("No se pudo conectar con /api/reports.");
+      if (!silent) {
+        $("healthLabel").textContent = "Sin conexión";
+        showToast("No se pudo conectar con /api/reports.");
+      }
     }
+  }
+
+  function startBackgroundPolling() {
+    if (state.pollTimerId) clearInterval(state.pollTimerId);
+    state.pollTimerId = setInterval(() => {
+      if (!navigator.onLine) return;
+      loadReports({ silent: true, seedOnly: false });
+    }, POLL_INTERVAL_MS);
   }
 
   // ============ WIRE EVENTS ============
@@ -1751,10 +1907,12 @@
     switchTab("report");
     requestGeolocation(true);
     renderOfflineQueueBanner();
-    loadReports().then(() => {
+    loadSeenReplyKeys();
+    loadReports({ silent: false, seedOnly: true }).then(() => {
       if (navigator.onLine && loadOfflineQueue().length > 0) {
         syncOfflineQueue(true);
       }
+      startBackgroundPolling();
     });
   }
 

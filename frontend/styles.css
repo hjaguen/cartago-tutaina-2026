@@ -2149,6 +2149,12 @@ h3,
   display: flex;
   flex-direction: column;
   gap: 10px;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.report-item-card.highlight-case {
+  border-color: var(--luminous-amber);
+  box-shadow: 0 0 0 3px rgba(242, 166, 90, 0.35), var(--shadow-md);
 }
 
 .report-item-top {
@@ -2382,6 +2388,40 @@ h3,
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
   max-width: 92vw;
   text-align: center;
+}
+
+.toast.toast-interactive {
+  cursor: pointer;
+  background: var(--canopy-glass);
+  border: 1.5px solid var(--luminous-amber);
+  color: #F5F4F1;
+  box-shadow: 0 12px 28px rgba(10, 28, 20, 0.42), 0 0 12px rgba(242, 166, 90, 0.35);
+}
+
+.unread-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--rust-accent);
+  color: #ffffff;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 0.72rem;
+  font-weight: 800;
+  box-shadow: 0 0 8px rgba(242, 166, 90, 0.65);
+}
+
+.unread-badge-mobile {
+  position: absolute;
+  top: 2px;
+  right: 12px;
+  min-width: 18px;
+  height: 18px;
+  font-size: 0.66rem;
+  padding: 0 5px;
 }
 
 /* ============ DESKTOP ENHANCEMENTS ============ */
