@@ -98,6 +98,7 @@ async function analyzeWithGemini({ photoFile, audioFile, note, lat, lng, nearest
       text: `Eres el agente ambiental multimodal "Ojo del Yaguarundí" en Cartago, Valle del Cauca, Colombia.
 Analiza la evidencia adjunta (foto, audio y/o nota) en coordenadas (${lat}, ${lng}), ubicadas a ${nearestCorridor.distanceMeters} m del corredor "${nearestCorridor.name}".
 Nota del ciudadano: "${note || "Sin nota escrita"}".
+Si la foto o el audio muestran un evento distinto a la nota escrita, prioriza la evidencia visual/auditiva.
 
 Responde EXCLUSIVAMENTE un JSON válido con esta estructura exacta:
 {
