@@ -648,8 +648,15 @@
     return [...spanish].sort((a, b) => scoreVoice(b) - scoreVoice(a))[0];
   }
 
+  function getFirstSentence(text) {
+    const clean = String(text || "").replace(/\s+/g, " ").trim();
+    if (!clean) return "";
+    const dotIdx = clean.indexOf(".");
+    return dotIdx !== -1 ? clean.slice(0, dotIdx + 1) : `${clean}.`;
+  }
+
   function buildFriendlyAdvice(rawProtocol, report, isFollowUp = false) {
-    const clean = String(rawProtocol || "").replace(/\s+/g, " ").trim();
+    const clean = getFirstSentence(rawProtocol);
     if (!clean) return "";
     if (isFollowUp) {
       return `Gracias por avisar ese detalle. ${clean} Cuídate mucho.`;
