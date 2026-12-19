@@ -16,6 +16,7 @@ import {
 } from "./geo.js";
 
 import os from "node:os";
+process.env.DISABLE_EMAIL_FOR_TEST = "1";
 import { createApp } from "./server.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

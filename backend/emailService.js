@@ -4,6 +4,7 @@ import nodemailer from "nodemailer";
 import { ImapFlow } from "imapflow";
 
 export function isEmailConfigured() {
+  if (process.env.DISABLE_EMAIL_FOR_TEST === "1") return false;
   const user = process.env.SMTP_USER;
   const pass = process.env.SMTP_PASS;
   return Boolean(
